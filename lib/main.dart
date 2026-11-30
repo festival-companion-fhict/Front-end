@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_shell.dart';
+import 'data/account.dart';
 import 'data/instellingen.dart';
 import 'data/taal.dart';
 import 'data/weer.dart';
@@ -11,6 +12,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Instellingen.laad(); // bewaarde aan/uit-keuzes ophalen
   await Taal.laad(); // NL of EN
+  await Account.laad(); // is er al iemand ingelogd?
   Weer.start(); // het weer ophalen (en elke 15 min opnieuw)
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
@@ -27,7 +29,7 @@ class DefqonApp extends StatelessWidget {
       valueListenable: Taal.huidig,
       builder: (context, taal, _) => MaterialApp(
         key: ValueKey(taal),
-        title: 'DEFQON.1 Companion',
+        title: 'FestiBestie',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: const AppShell(),

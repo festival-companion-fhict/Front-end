@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'data/account.dart';
 import 'data/festival_data.dart';
+import 'data/festivals.dart';
 import 'screens/artist_screen.dart';
+import 'screens/coming_soon_screen.dart';
 import 'screens/crew_screen.dart';
 import 'screens/emergency_sheet.dart';
 import 'screens/home_screen.dart';
 import 'screens/lineup_screen.dart';
+import 'screens/login_screen.dart';
 import 'screens/map_screen.dart';
 import 'screens/news_screen.dart';
 import 'screens/profile_drawer.dart';
@@ -19,6 +23,7 @@ import 'screens/ticket_screen.dart';
 import 'theme/dq_theme.dart';
 import 'widgets/chrome.dart';
 import 'widgets/common.dart';
+import 'widgets/festival_balk.dart';
 
 /// Alle pagina's van de app.
 enum DqPage { home, lineup, map, report, news, crew, ticket, artist, podia }
@@ -42,6 +47,7 @@ class _AppShellState extends State<AppShell> {
   bool _emergency = false;
   bool _profile = false;
   bool _sosKlein = false; // wordt true als je naar beneden scrolt
+  Festival? _comingSoon; // festival op slot dat je net hebt aangetikt
 
   @override
   void initState() {
@@ -125,10 +131,34 @@ class _AppShellState extends State<AppShell> {
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          if (started == null)
+          if (!Account.ingelogd)
+            // Na het inloggen kom je altijd eerst op het startscherm
+            LoginScreen(onIngelogd: _backToStart)
+          else if (started == null)
             const SizedBox.expand()
           else if (!started)
-            StartScreen(onStart: _start, onOpenPodia: _openPodiaFromStart)
+            // Startscherm met links de festivalbalk
+            Row(
+              children: [
+                FestivalBalk(
+                  gekozen: _comingSoon ?? festivals.first,
+                  onKies: (f) =>
+                      setState(() => _comingSoon = f.open ? null : f),
+                  onUitgelogd: () => setState(() => _comingSoon = null),
+                ),
+                Expanded(
+                  child: _comingSoon != null
+                      ? ComingSoonScreen(
+                          festival: _comingSoon!,
+                          onTerug: () => setState(() => _comingSoon = null),
+                        )
+                      : StartScreen(
+                          onStart: _start,
+                          onOpenPodia: _openPodiaFromStart,
+                        ),
+                ),
+              ],
+            )
           else
             Column(
               children: [
@@ -174,15 +204,16 @@ class _AppShellState extends State<AppShell> {
               ],
             ),
 
-          // Geel-zwarte strepen rechtsboven.
-          const Positioned(
-            top: 0,
-            right: 0,
-            child: HazardStripes(width: 115, height: 8),
-          ),
+          // Geel-zwarte strepen rechtsboven (alleen bij DEFQON.1).
+          if (Account.ingelogd && _comingSoon == null)
+            const Positioned(
+              top: 0,
+              right: 0,
+              child: HazardStripes(width: 115, height: 8),
+            ),
 
           // SOS-knop (niet op het startscherm).
-          if (started ?? false)
+          if (Account.ingelogd && (started ?? false))
             Positioned(
               right: 12,
               bottom: 81 + bottomInset,

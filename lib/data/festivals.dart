@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+
+/// Eén festival in de festivalbalk links op het startscherm.
+class Festival {
+  const Festival(
+    this.naam,
+    this.kort,
+    this.plaats,
+    this.kleur, {
+    this.open = false,
+    this.beeld,
+    this.logo,
+  });
+
+  final String naam; // bijv. 'QLIMAX'
+  final String kort; // letters op het icoontje, bijv. 'QL'
+  final String plaats;
+  final Color kleur; // eigen kleur (voor Coming soon)
+  final bool open; // false = nog op slot (Coming soon)
+
+  /// Foto op het icoontje (als er nog geen logo is). null = alleen de letters.
+  final String? beeld;
+
+  /// Officieel logo van het festival (PNG met doorzichtige achtergrond).
+  /// Zet het bestand in assets/festivals/ en vul hier het pad in,
+  /// bijv. 'assets/festivals/qlimax.png'. Alleen met toestemming van het festival!
+  /// Staat het festival op slot, dan maakt de app het logo vanzelf grijs.
+  final String? logo;
+}
+
+/// Alle festivals, van onder naar boven in de balk (de eerste staat onderaan).
+const festivals = [
+  Festival(
+    'DEFQON.1',
+    'DQ',
+    'Biddinghuizen',
+    Color(0xFFFF2134),
+    open: true,
+    beeld: 'assets/images/defqon-fire.jpg',
+    logo: 'assets/festivals/defqon.png',
+  ),
+  Festival(
+    'QLIMAX',
+    'QL',
+    'Arnhem',
+    Color(0xFF3D6BFF),
+    logo: 'assets/festivals/qlimax.png',
+  ),
+  Festival(
+    'THUNDERDOME',
+    'TD',
+    'Utrecht',
+    Color(0xFF8338EC),
+    logo: 'assets/festivals/thunderdome.png',
+  ),
+  Festival(
+    'MYSTERYLAND',
+    'ML',
+    'Haarlemmermeer',
+    Color(0xFFFF00FF),
+    logo: 'assets/festivals/mysteryland.png',
+  ),
+  Festival(
+    'DECIBEL',
+    'DB',
+    'Hilvarenbeek',
+    Color(0xFF00D9D9),
+    logo: 'assets/festivals/decibel.png',
+  ),
+];

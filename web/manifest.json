@@ -1,11 +1,11 @@
 {
-    "name": "defqon_app",
-    "short_name": "defqon_app",
+    "name": "FestiBestie",
+    "short_name": "FestiBestie",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#07060B",
+    "theme_color": "#07060B",
+    "description": "FestiBestie - all your festivals in one app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

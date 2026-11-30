@@ -4,6 +4,7 @@ import '../data/weer.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/chrome.dart';
 import '../widgets/common.dart';
+import '../widgets/festival_balk.dart';
 import '../widgets/live.dart';
 
 class StartScreen extends StatelessWidget {
@@ -19,7 +20,8 @@ class StartScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    final width = MediaQuery.sizeOf(context).width;
+    // De festivalbalk links neemt ook ruimte in.
+    final width = MediaQuery.sizeOf(context).width - FestivalBalk.breedte;
     final titleSize = (width * 0.18).clamp(58.0, 90.0);
     final title = bc(
       titleSize,

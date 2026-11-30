@@ -243,6 +243,21 @@ const _engels = <String, String>{
   'Kans op regen': 'Chance of rain',
   'Droog de komende uren': 'Dry for the next hours',
   'Weer laden...': 'Loading weather...',
+  // FestiBestie: inloggen, festivalbalk en Coming soon
+  'Log in om je festivals te zien.': 'Log in to see your festivals.',
+  'E-mail': 'Email',
+  'Wachtwoord': 'Password',
+  'INLOGGEN': 'LOG IN',
+  'Vul je e-mail en wachtwoord in.': 'Enter your email and password.',
+  'Demo: elk e-mailadres met een wachtwoord werkt.':
+      'Demo: any email address with a password works.',
+  'Ingelogd als': 'Logged in as',
+  'UITLOGGEN': 'LOG OUT',
+  'Dit festival komt binnenkort naar FestiBestie.':
+      'This festival is coming to FestiBestie soon.',
+  'Zodra het zover is vind je hier de line-up, de kaart en je crew.':
+      "As soon as it's ready, you'll find the line-up, the map and your crew here.",
+  'TERUG NAAR': 'BACK TO',
     // Line-up en tijd
   'HIERNA': 'UP NEXT',
   'Begint over': 'Starts in',
