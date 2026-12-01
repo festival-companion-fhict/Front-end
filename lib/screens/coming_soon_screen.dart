@@ -307,12 +307,6 @@ class _Stijl {
       Color(0xFFFFD166),
       16,
     ),
-    'TRIBUTELAND' => const _Stijl(
-      Color(0xFF1A1206),
-      Color(0xFFF2A33A),
-      Color(0xFFFFFFFF),
-      14,
-    ),
     _ => _Stijl(const Color(0xFF100E16), f.kleur, Colors.white, 16),
   };
 }

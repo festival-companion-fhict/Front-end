@@ -109,11 +109,4 @@ const festivals = [
     Color(0xFFE2462C),
     logo: 'assets/festivals/koz.png',
   ),
-  Festival(
-    'TRIBUTELAND',
-    'TL',
-    'Eindhoven',
-    Color(0xFFF2A33A),
-    logo: 'assets/festivals/tributeland.png',
-  ),
 ];
