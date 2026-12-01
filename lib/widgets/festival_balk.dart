@@ -30,8 +30,14 @@ class FestivalBalk extends StatelessWidget {
     return Container(
       width: breedte,
       decoration: const BoxDecoration(
-        color: FB.balk,
-        border: Border(right: BorderSide(color: Color(0xFF221D30))),
+        // Donker met een vleugje neon onderin
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [FB.balk, FB.balk, Color(0xFF1A0B24)],
+          stops: [0, 0.6, 1],
+        ),
+        border: Border(right: BorderSide(color: Color(0x14FFFFFF))),
       ),
       child: Column(
         children: [
@@ -49,7 +55,14 @@ class FestivalBalk extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Container(width: 28, height: 2, color: const Color(0xFF221D30)),
+          Container(
+            width: 24,
+            height: 3,
+            decoration: BoxDecoration(
+              gradient: FB.holo,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
           // Festivals: de lijst begint onderaan en loopt naar boven
           Expanded(
             child: ListView(
@@ -84,100 +97,71 @@ class _FestivalIcoon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final beeld = festival.beeld;
     final logo = festival.logo;
     final open = festival.open;
+    final inKleur = open || gekozen;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Tap(
         onTap: onTap,
-        child: SizedBox(
-          height: 44,
+        child: Center(
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // Wit streepje links = dit festival is gekozen
-              Positioned(
-                left: 0,
-                top: gekozen ? 6 : 16,
-                bottom: gekozen ? 6 : 16,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: gekozen ? 4 : 0,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.horizontal(
-                      right: Radius.circular(4),
-                    ),
-                  ),
+              // Gekozen festival: regenboogrand zoals de streep op de pas
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 50,
+                height: 50,
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  gradient: gekozen ? FB.holo : null,
+                  borderRadius: BorderRadius.circular(17),
                 ),
-              ),
-              Center(
                 child: Container(
-                  width: 44,
-                  height: 44,
-                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(
-                      12,
-                    ), // vierkant met ronde hoekjes
-                    color: open
-                        ? festival.kleur
-                        : gekozen
-                        ? festival.kleur.withValues(alpha: 0.45)
-                        : const Color(0xFF221F2B),
+                    color: FB.nacht,
+                    borderRadius: BorderRadius.circular(15),
                   ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (logo != null)
-                        // Echt logo (vierkant, met eigen achtergrond):
-                        // op slot = grijs en iets doorzichtig
-                        open || gekozen
-                            ? Image.asset(logo, fit: BoxFit.cover)
-                            : Opacity(
-                                opacity: 0.55,
-                                child: ColorFiltered(
-                                  colorFilter: fbGrijs,
-                                  child: Image.asset(logo, fit: BoxFit.cover),
-                                ),
-                              )
-                      else if (beeld != null) ...[
-                        Image.asset(beeld, fit: BoxFit.cover),
-                        const ColoredBox(color: Color(0x66000000)),
-                      ],
-                      if (logo == null)
-                        Center(
-                          child: Text(
-                            festival.kort,
-                            style: fbKop(
-                              12,
-                              color: open || gekozen
-                                  ? Colors.white
-                                  : const Color(0xFF6E6880),
+                  padding: EdgeInsets.all(gekozen ? 2 : 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(gekozen ? 12 : 15),
+                    child: logo == null
+                        ? ColoredBox(
+                            color: FB.vak,
+                            child: Center(
+                              child: Text(festival.kort, style: fbKop(12)),
+                            ),
+                          )
+                        : inKleur
+                        ? Image.asset(logo, fit: BoxFit.cover)
+                        // Op slot: grijs en wat zachter
+                        : Opacity(
+                            opacity: 0.5,
+                            child: ColorFiltered(
+                              colorFilter: fbGrijs,
+                              child: Image.asset(logo, fit: BoxFit.cover),
                             ),
                           ),
-                        ),
-                    ],
                   ),
                 ),
               ),
-              // Slotje bij festivals die nog niet open zijn
-              if (!open)
+              // Klein slotje bij festivals die nog niet open zijn
+              if (!open && !gekozen)
                 Positioned(
-                  right: 4,
-                  bottom: -2,
+                  right: -1,
+                  bottom: -1,
                   child: Container(
-                    width: 18,
-                    height: 18,
+                    width: 17,
+                    height: 17,
                     decoration: BoxDecoration(
-                      color: FB.balk,
+                      color: FB.nacht,
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF221D30)),
+                      border: Border.all(color: FB.rand),
                     ),
                     child: const Icon(
                       LucideIcons.lock,
-                      size: 10,
+                      size: 9,
                       color: FB.grijs,
                     ),
                   ),
@@ -239,6 +223,49 @@ Future<void> toonAccount(
               ],
             ),
             const SizedBox(height: 20),
+            // Taal: NL | EN
+            Row(
+              children: [
+                for (final code in ['nl', 'en']) ...[
+                  Expanded(
+                    child: Tap(
+                      onTap: () {
+                        Navigator.of(sheet).pop();
+                        Taal.zet(code);
+                      },
+                      child: Container(
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Taal.huidig.value == code
+                              ? FB.lime
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Taal.huidig.value == code
+                                ? FB.lime
+                                : FB.rand,
+                          ),
+                        ),
+                        child: Text(
+                          code == 'nl' ? 'NEDERLANDS' : 'ENGLISH',
+                          style: fbTekst(
+                            13,
+                            dik: true,
+                            spacing: 1.5,
+                            color: Taal.huidig.value == code
+                                ? FB.nacht
+                                : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (code == 'nl') const SizedBox(width: 10),
+                ],
+              ],
+            ),
+            const SizedBox(height: 10),
             Tap(
               onTap: () async {
                 Navigator.of(sheet).pop();

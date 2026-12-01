@@ -253,8 +253,12 @@ const _engels = <String, String>{
       'Demo: any email address with a password works.',
   'Ingelogd als': 'Logged in as',
   'UITLOGGEN': 'LOG OUT',
-  'Dit festival komt binnenkort naar FestiBestie.':
-      'This festival is coming to FestiBestie soon.',
+  'Binnenkort in FestiBestie. Zet een melding aan en je hoort het als eerste.':
+      'Coming soon to FestiBestie. Turn on notifications and be the first to know.',
+  'TERREINSTATUS': 'SITE STATUS',
+  'TEMPERATUUR': 'TEMPERATURE',
+  'HOUD ME OP DE HOOGTE': 'NOTIFY ME',
+  'JE KRIJGT EEN MELDING': "YOU'LL BE NOTIFIED",
   'Zodra het zover is vind je hier de line-up, de kaart en je crew.':
       "As soon as it's ready, you'll find the line-up, the map and your crew here.",
   'TERUG NAAR': 'BACK TO',
