@@ -91,35 +91,44 @@ class _LineupScreenState extends State<LineupScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final plek = _nuKey.currentContext;
         if (plek != null) {
+          // 0.35 = de live act komt net onder de vaste filters te staan
           Scrollable.ensureVisible(
             plek,
+            alignment: 0.35,
             duration: const Duration(milliseconds: 400),
           );
         }
       });
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 80),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+    return CustomScrollView(
+      slivers: [
+        // Titel: scrolt gewoon weg
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+            child: PageHeading(
+              kicker: 'CHOOSE YOUR BATTLES',
+              title: 'LINE-UP',
+              action: OutlineSquare(
+                icon: _zoekOpen ? LucideIcons.x : LucideIcons.search,
+                onTap: () => setState(() {
+                  _zoekOpen = !_zoekOpen;
+                  if (!_zoekOpen) _zoek.clear();
+                }),
+              ),
+            ),
+          ),
+        ),
+        // Filters: blijven bovenin plakken als je naar beneden scrolt
+        PinnedHeaderSliver(
+          child: Container(
+            color: DQ.ink,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                PageHeading(
-                  kicker: 'CHOOSE YOUR BATTLES',
-                  title: 'LINE-UP',
-                  action: OutlineSquare(
-                    icon: _zoekOpen ? LucideIcons.x : LucideIcons.search,
-                    onTap: () => setState(() {
-                      _zoekOpen = !_zoekOpen;
-                      if (!_zoekOpen) _zoek.clear();
-                    }),
-                  ),
-                ),
+                const SizedBox(height: 4),
                 // Zoekbalk (alleen als je op het vergrootglas hebt getikt)
                 if (_zoekOpen) ...[_zoekBalk(), const SizedBox(height: 13)],
                 // SCHEMA of MIJN SCHEMA
@@ -173,42 +182,49 @@ class _LineupScreenState extends State<LineupScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 14),
               ],
             ),
           ),
-          Container(height: 1, color: DQ.line),
-          for (final (i, act) in acts.indexed)
-            _ActRow(
-              key: i == nuIndex ? _nuKey : null,
-              act: act,
-              number: i + 1,
-              toonDag: _mijnSchema,
-              saved: Instellingen.bewaard.contains(act.sleutel),
-              onOpen: () {
-                gekozenAct = act;
-                widget.go(DqPage.artist);
-              },
-              onSave: () async {
-                await Instellingen.wisselBewaard(act.sleutel);
-                setState(() {});
-              },
-            ),
-          if (acts.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                _mijnSchema && Instellingen.bewaard.isEmpty
-                    ? t(
-                        'Nog niets bewaard. Tik op het hartje bij een act om hem aan MIJN SCHEMA toe te voegen.',
-                      )
-                    : t(
-                        'Geen acts gevonden. Kies een andere dag, stage of genre.',
-                      ),
-                style: inter(11, weight: FontWeight.w500, color: DQ.muted),
+        ),
+        SliverToBoxAdapter(child: Container(height: 1, color: DQ.line)),
+        // De acts
+        SliverList.list(
+          children: [
+            for (final (i, act) in acts.indexed)
+              _ActRow(
+                key: i == nuIndex ? _nuKey : null,
+                act: act,
+                number: i + 1,
+                toonDag: _mijnSchema,
+                saved: Instellingen.bewaard.contains(act.sleutel),
+                onOpen: () {
+                  gekozenAct = act;
+                  widget.go(DqPage.artist);
+                },
+                onSave: () async {
+                  await Instellingen.wisselBewaard(act.sleutel);
+                  setState(() {});
+                },
               ),
-            ),
-        ],
-      ),
+            if (acts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _mijnSchema && Instellingen.bewaard.isEmpty
+                      ? t(
+                          'Nog niets bewaard. Tik op het hartje bij een act om hem aan MIJN SCHEMA toe te voegen.',
+                        )
+                      : t(
+                          'Geen acts gevonden. Kies een andere dag, stage of genre.',
+                        ),
+                  style: inter(11, weight: FontWeight.w500, color: DQ.muted),
+                ),
+              ),
+          ],
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 80)),
+      ],
     );
   }
 

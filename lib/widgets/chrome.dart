@@ -359,9 +359,13 @@ class SosButton extends StatelessWidget {
       curve: Curves.easeOut,
       height: klein ? 46 : 52,
       width: klein ? 46 : 112,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: DQ.red,
-        boxShadow: [BoxShadow(color: Color(0xAA000000), offset: Offset(5, 5))],
+        // Witte rand: zo valt SOS op tussen de andere rode knoppen
+        border: Border.all(color: Colors.white, width: 2.5),
+        boxShadow: const [
+          BoxShadow(color: Color(0xAA000000), offset: Offset(5, 5)),
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
