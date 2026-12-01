@@ -135,30 +135,6 @@ class StartScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Tap(
-                  onTap: onOpenPodia,
-                  child: Container(
-                    height: 54,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: DQ.dark,
-                      border: Border.all(color: DQ.red),
-                    ),
-                    child: Row(
-                      children: [
-                        const DqIcon('Stages', color: DQ.red),
-                        const SizedBox(width: 10),
-                        Text(
-                          t('BEKIJK STAGES'),
-                          style: inter(10, color: Colors.white),
-                        ),
-                        const Spacer(),
-                        const DqIcon('Pijl_rechts', color: DQ.red),
-                      ],
-                    ),
-                  ),
-                ),
-                Tap(
                   onTap: onStart,
                   child: Container(
                     height: 54,
