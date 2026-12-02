@@ -1,12 +1,16 @@
 import 'dart:ui';
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../data/instellingen.dart';
+import '../data/profielfoto.dart';
 import '../widgets/common.dart';
 
 /// Scherm 10: profielmenu dat van rechts inschuift.
@@ -62,15 +66,10 @@ class ProfileDrawer extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Align(
+                          // Profielfoto: tik erop om een foto te kiezen
+                          const Align(
                             alignment: Alignment.centerLeft,
-                            child: Container(
-                              width: 77,
-                              height: 77,
-                              color: DQ.lime,
-                              alignment: Alignment.center,
-                              child: Text('NH', style: bc(25, color: DQ.dark)),
-                            ),
+                            child: _Profielfoto(),
                           ),
                           const SizedBox(height: 17),
                           Text(
@@ -240,4 +239,120 @@ class _InstellingenState extends State<_Instellingen> {
         ),
     ],
   );
+}
+
+/// Het vak met je profielfoto (of je letters als je nog geen foto hebt).
+/// Tik erop: foto maken, uit je galerij kiezen of weghalen.
+class _Profielfoto extends StatelessWidget {
+  const _Profielfoto();
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: () => _kies(context),
+    child: ValueListenableBuilder<Uint8List?>(
+      valueListenable: Profielfoto.foto,
+      builder: (_, foto, _) => SizedBox(
+        width: 85,
+        height: 85,
+        child: Stack(
+          children: [
+            Container(
+              width: 77,
+              height: 77,
+              color: DQ.lime,
+              alignment: Alignment.center,
+              child: foto == null
+                  ? Text('NH', style: bc(25, color: DQ.dark))
+                  : Image.memory(
+                      foto,
+                      width: 77,
+                      height: 77,
+                      fit: BoxFit.cover,
+                    ),
+            ),
+            // Klein camera-icoontje rechtsonder
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: DQ.dark,
+                  border: Border.all(color: DQ.lime, width: 2),
+                ),
+                child: const Icon(
+                  LucideIcons.camera,
+                  size: 14,
+                  color: DQ.lime,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// Menu onderin: foto maken / galerij / verwijderen.
+  Future<void> _kies(BuildContext context) async {
+    final heeftFoto = Profielfoto.foto.value != null;
+    final keuze = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: DQ.dark,
+      shape: const RoundedRectangleBorder(),
+      builder: (sheet) {
+        Widget regel(String waarde, IconData icoon, String tekst,
+                {Color kleur = Colors.white}) =>
+            Tap(
+              onTap: () => Navigator.of(sheet).pop(waarde),
+              child: Container(
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: DQ.line)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(icoon, size: 20, color: kleur),
+                    const SizedBox(width: 14),
+                    Text(t(tekst), style: inter(11, color: kleur)),
+                  ],
+                ),
+              ),
+            );
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Text(t('PROFIELFOTO'), style: bc(24)),
+              ),
+              Container(height: 1, color: DQ.line),
+              regel('camera', LucideIcons.camera, 'FOTO MAKEN'),
+              regel('galerij', LucideIcons.image, 'KIES UIT GALERIJ'),
+              if (heeftFoto)
+                regel(
+                  'weg',
+                  LucideIcons.trash2,
+                  'FOTO VERWIJDEREN',
+                  kleur: DQ.red,
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+    switch (keuze) {
+      case 'camera':
+        await Profielfoto.kies(ImageSource.camera);
+      case 'galerij':
+        await Profielfoto.kies(ImageSource.gallery);
+      case 'weg':
+        await Profielfoto.verwijder();
+    }
+  }
 }

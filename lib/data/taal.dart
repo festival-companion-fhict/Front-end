@@ -167,6 +167,10 @@ const _engels = <String, String>{
   'Te donker': 'Too dark',
   'Bijvoorbeeld: de watertap naast RED Stage lekt...':
       'For example: the water tap next to RED Stage is leaking...',
+  'PROFIELFOTO': 'PROFILE PHOTO',
+  'FOTO MAKEN': 'TAKE PHOTO',
+  'KIES UIT GALERIJ': 'CHOOSE FROM GALLERY',
+  'FOTO VERWIJDEREN': 'REMOVE PHOTO',
   'FOTO TOEVOEGEN': 'ADD PHOTO',
   '(optioneel)': '(optional)',
   'FOTO TOEGEVOEGD': 'PHOTO ADDED',

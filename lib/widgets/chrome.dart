@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
+import '../data/profielfoto.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import 'common.dart';
@@ -99,7 +101,7 @@ class DqHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Knop terug naar het startscherm
+          // Deur: terug naar het startscherm
           Tap(
             onTap: openStart,
             child: Container(
@@ -109,7 +111,7 @@ class DqHeader extends StatelessWidget {
                 color: const Color(0xFF151515),
                 border: Border.all(color: const Color(0xFF3B3B3B)),
               ),
-              child: const Picto('Pijl_links', size: 20),
+              child: const Picto('deur', size: 20),
             ),
           ),
           const SizedBox(width: 12),
@@ -130,11 +132,17 @@ class ProfileButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tap(
     onTap: onTap,
-    child: Container(
-      width: 44,
-      height: 44,
-      color: DQ.lime,
-      child: const Picto('Gebruiker', size: 21, color: DQ.dark),
+    // Heb je een profielfoto? Dan zie je die hier, anders het poppetje.
+    child: ValueListenableBuilder<Uint8List?>(
+      valueListenable: Profielfoto.foto,
+      builder: (_, foto, _) => Container(
+        width: 44,
+        height: 44,
+        color: DQ.lime,
+        child: foto == null
+            ? const Picto('Gebruiker', size: 21, color: DQ.dark)
+            : Image.memory(foto, fit: BoxFit.cover),
+      ),
     ),
   );
 }

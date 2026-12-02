@@ -68,5 +68,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Voor je profielfoto en foto's bij een melding.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Om een foto te kiezen voor je profiel of een melding.</string>
 </dict>
 </plist>
