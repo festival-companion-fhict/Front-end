@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../data/festival_data.dart';
 import '../data/looproute.dart';
+import '../data/squad_data.dart';
 import '../theme/dq_theme.dart';
 import 'common.dart';
 
@@ -276,7 +278,7 @@ const puntStijl = {
 class FestivalKaart extends StatelessWidget {
   const FestivalKaart({
     super.key,
-    this.filter = 'STAGES',
+    this.filter = '',
     this.selected = '',
     this.onSelect,
     this.userMapPoint,
@@ -284,7 +286,7 @@ class FestivalKaart extends StatelessWidget {
   });
 
   final LoopRoute? route; // looproute over de paden (of null)
-  final String filter; // welke filterknop actief is
+  final String filter; // welke filterknop actief is ('' = alles)
   final String selected; // welke stage geselecteerd is
   final ValueChanged<String>? onSelect;
   final Offset? userMapPoint;
@@ -342,12 +344,7 @@ class FestivalKaart extends StatelessWidget {
                 ),
 
               // Eten, water, wc, EHBO
-              for (final p in kaartPunten.where(
-                (p) =>
-                    filter == '' ||
-                    filter == p.soort ||
-                    (p.soort == 'EHBO' && filter != 'STAGES'),
-              ))
+              for (final p in kaartPunten.where(_zichtbaar))
                 Positioned(
                   left: p.plek.dx * sx - 6,
                   top: p.plek.dy * sy - 6,
@@ -373,9 +370,27 @@ class FestivalKaart extends StatelessWidget {
                   ),
                 ),
 
-              // Crew
-              _crew(1000 * sx, 640 * sy, 'MA', DQ.lime),
-              _crew(690 * sx, 612 * sy, 'EM', DQ.cyan),
+              // Vrienden uit je squad (bij 'alles' en bij VRIENDEN).
+              // Ververst vanzelf als je squad verandert.
+              if (filter == '' || filter == 'VRIENDEN')
+                Positioned.fill(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: Squad.versie,
+                    builder: (_, _, _) => Stack(
+                      children: [
+                        for (final (i, lid) in Squad.leden.indexed)
+                          if (vriendOpKaart(lid) case final plek?)
+                            // Een beetje uit elkaar, zodat ze niet overlappen
+                            _crew(
+                              (plek.dx + (i % 3 - 1) * 14) * sx,
+                              (plek.dy + 12) * sy,
+                              lid.initials,
+                              lid.color,
+                            ),
+                      ],
+                    ),
+                  ),
+                ),
 
               if (userMapPoint case final point?)
                 Positioned(
@@ -408,6 +423,15 @@ class FestivalKaart extends StatelessWidget {
     );
   }
 
+  /// Welke punten (eten, water, wc, EHBO) zie je bij dit filter?
+  bool _zichtbaar(KaartPunt p) => switch (filter) {
+    '' => true, // alles
+    'FOOD' => p.soort == 'ETEN',
+    'WATER' || 'WC' => p.soort == filter || p.soort == 'EHBO',
+    'DRUKTE' => p.soort == 'EHBO',
+    _ => false, // STAGES en VRIENDEN: geen punten
+  };
+
   /// Echte afstand over de paden vanaf jouw locatie, bijv. '420 M · 6 MIN'.
   /// Zonder locatie: null (dan zie je de vaste looptijd).
   String? _afstand(Offset naar) {
@@ -433,6 +457,22 @@ class FestivalKaart extends StatelessWidget {
       child: Text(letters, style: inter(4, color: DQ.dark)),
     ),
   );
+}
+
+/// Waar staat deze vriend op de kaart (in pixels van de kaart)?
+/// Nu: bij de plek uit [CrewMember.kaartPlek] (een stage of een punt).
+/// LATER (database): als de vriend een echte locatie heeft, gebruik dan
+/// latLonNaarKaart(lat, lon) uit map_coordinates.dart.
+Offset? vriendOpKaart(CrewMember lid) {
+  final naam = lid.kaartPlek;
+  if (naam.isEmpty) return null; // verborgen
+  for (final s in kaartStages) {
+    if (s.naam == naam) return s.vak.center;
+  }
+  for (final p in kaartPunten) {
+    if (p.titel == naam) return p.plek;
+  }
+  return null;
 }
 
 // ─────────────────────────────────────────────────────────────

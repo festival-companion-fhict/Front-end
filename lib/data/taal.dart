@@ -292,6 +292,7 @@ const _engels = <String, String>{
   'JE KRIJGT EEN MELDING': "YOU'LL BE NOTIFIED",
   'Zodra het zover is vind je hier de line-up, de kaart en je crew.':
       "As soon as it's ready, you'll find the line-up, the map and your crew here.",
+  'VRIENDEN': 'FRIENDS',
   // Looproute
   'MIN LOPEN': 'MIN WALK',
   'WACHTEN OP JE LOCATIE...': 'WAITING FOR YOUR LOCATION...',

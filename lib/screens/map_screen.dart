@@ -38,7 +38,7 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  String _filter = 'STAGES';
+  String _filter = ''; // '' = alles laten zien
   String _selected = 'RED STAGE';
   StreamSubscription<Position>? _locationSubscription;
   Offset? _userMapPoint;
@@ -406,6 +406,7 @@ class _MapScreenState extends State<MapScreen> {
     ('WATER', 'Waterpunt'),
     ('WC', 'Wc'),
     ('DRUKTE', 'Menigde'),
+    ('VRIENDEN', 'Crew'),
   ];
 
   @override
@@ -429,7 +430,10 @@ class _MapScreenState extends State<MapScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: Tap(
-                      onTap: () => setState(() => _filter = name),
+                      // Nog een keer tikken = filter uit (alles zien)
+                      onTap: () => setState(
+                        () => _filter = _filter == name ? '' : name,
+                      ),
                       child: Container(
                         height: 34,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -450,7 +454,7 @@ class _MapScreenState extends State<MapScreen> {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              name,
+                              t(name),
                               style: inter(
                                 8,
                                 weight: FontWeight.w800,

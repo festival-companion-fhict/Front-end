@@ -140,7 +140,13 @@ class ProfileButton extends StatelessWidget {
         height: 44,
         color: DQ.lime,
         child: foto == null
-            ? const Picto('Gebruiker', size: 21, color: DQ.dark)
+            // Nog geen eigen foto: een kat van internet (geen internet = poppetje)
+            ? Image.network(
+                Profielfoto.katUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) =>
+                    const Picto('Gebruiker', size: 21, color: DQ.dark),
+              )
             : Image.memory(foto, fit: BoxFit.cover),
       ),
     ),

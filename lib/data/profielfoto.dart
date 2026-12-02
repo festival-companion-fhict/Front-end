@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,6 +13,12 @@ class Profielfoto {
   static final foto = ValueNotifier<Uint8List?>(null);
 
   static const _sleutel = 'fb-profielfoto';
+
+  /// Zolang je zelf geen foto kiest: een willekeurige kat van cataas.com.
+  /// Elke keer dat de app opstart een andere kat (het getal aan het eind
+  /// zorgt dat de telefoon niet steeds dezelfde kat uit z'n geheugen pakt).
+  static final katUrl =
+      'https://cataas.com/cat?type=square&width=300&r=${Random().nextInt(1 << 30)}';
 
   /// Bij het opstarten: bewaarde foto ophalen.
   static Future<void> laad() async {

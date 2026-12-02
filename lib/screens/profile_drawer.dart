@@ -262,7 +262,16 @@ class _Profielfoto extends StatelessWidget {
               color: DQ.lime,
               alignment: Alignment.center,
               child: foto == null
-                  ? Text('LI', style: bc(25, color: DQ.dark))
+                  // Nog geen eigen foto: een kat van internet
+                  // (geen internet = je letters)
+                  ? Image.network(
+                      Profielfoto.katUrl,
+                      width: 77,
+                      height: 77,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          Text('LI', style: bc(25, color: DQ.dark)),
+                    )
                   : Image.memory(
                       foto,
                       width: 77,
