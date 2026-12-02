@@ -152,11 +152,22 @@ class Squad {
       'DAAN',
       'LIZ',
       'BRAM',
+      'SIR GIDEON OFNIR THE ALL KNOWING',
+      'PETER PINGUIN PANNKOEK',
+      'FREDDY FAZBEAR',
+      'BATHOLOMEW III BALTAHZARIUS BLACKHAND',
+      'PIBBLES THE CAT',
+      'LORD VOLDERMORT',
+      'LAQUISHA BONODORIUS',
+      'THE MOUNT EVEREST OF MOUNTAINS',
+      'SIR REGINALD THE THIRD OF HIS NAME',
+      'CORNELIUS WIGGLESWORTH MCBOTTHOMEW',
+      'MF DOOM',
     ];
     final leden = _squads[mijnCode]!;
-    final vrij = namen.where((n) => !leden.any((l) => l['naam'] == n));
+    final vrij = namen.where((n) => !leden.any((l) => l['naam'] == n)).toList();
     if (vrij.isEmpty) return;
-    final naam = vrij.first;
+    final naam = vrij[Random().nextInt(vrij.length)];
     leden.add({'email': 'test-${naam.toLowerCase()}', 'naam': naam});
     await _bewaar();
   }
