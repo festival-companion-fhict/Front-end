@@ -293,6 +293,25 @@ const _engels = <String, String>{
   'Zodra het zover is vind je hier de line-up, de kaart en je crew.':
       "As soon as it's ready, you'll find the line-up, the map and your crew here.",
   'TERUG NAAR': 'BACK TO',
+  // Squad
+  'NOG SOLO?': 'STILL SOLO?',
+  'Vind je crew op het terrein, spreek af en ping elkaar.':
+      'Find your crew on the grounds, make plans and ping each other.',
+  'Je squad is gemaakt. Deel je code met je vrienden!':
+      'Your squad is ready. Share your code with your friends!',
+  'MAAK EEN SQUAD': 'CREATE A SQUAD',
+  'DOE MEE MET CODE': 'JOIN WITH CODE',
+  'Nog niemand in je squad. Deel je code: je vrienden vullen hem in bij DOE MEE MET CODE.':
+      'No one in your squad yet. Share your code: your friends enter it at JOIN WITH CODE.',
+  'SQUAD VERLATEN': 'LEAVE SQUAD',
+  'Deze code klopt niet. Een code ziet eruit als B7U-114.':
+      "That code isn't right. A code looks like B7U-114.",
+  'Je zit al in deze squad.': "You're already in this squad.",
+  'Je zit nu in squad': "You're now in squad",
+  'MEEDOEN': 'JOIN',
+  'DEMO: TESTVRIEND TOEVOEGEN': 'DEMO: ADD TEST FRIEND',
+  'Deze squad bestaat niet. Check de code nog eens.':
+      "That squad doesn't exist. Check the code again.",
   // Line-up en tijd
   'HIERNA': 'UP NEXT',
   'Begint over': 'Starts in',

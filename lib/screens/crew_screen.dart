@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
 import '../data/festival_data.dart';
+import '../data/squad_data.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
@@ -15,17 +16,125 @@ class CrewScreen extends StatelessWidget {
 
   final Go go;
 
-  static const crewCode = 'R3D-029';
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: Squad.versie,
+    builder: (context, _, _) =>
+        Squad.heeftSquad ? _metSquad(context) : _geenSquad(context),
+  );
+
+  /// Je zit nog niet in een squad.
+  Widget _geenSquad(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 80),
+      child: Stack(
+        children: [
+          const Positioned(
+            right: -90,
+            top: 60,
+            child: Ring(size: 240, width: 34, color: Color(0x1FBDFC16)),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageHeading(kicker: 'STICK TOGETHER', title: 'MY SQUAD'),
+              const SizedBox(height: 70),
+              Text(
+                t('NOG SOLO?'),
+                style: bc(64, italic: true, height: 0.85, spacing: -2),
+              ),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: Text(
+                  t('Vind je crew op het terrein, spreek af en ping elkaar.'),
+                  style: inter(
+                    11,
+                    weight: FontWeight.w500,
+                    height: 1.5,
+                    color: const Color(0xFFAAAAAA),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 26),
+              Tap(
+                onTap: () async {
+                  await Squad.maak();
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: DQ.dark,
+                      content: Text(
+                        t('Je squad is gemaakt. Deel je code met je vrienden!'),
+                        style: inter(11, color: Colors.white),
+                      ),
+                    ),
+                  );
+                },
+                child: Container(
+                  height: 56,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: const BoxDecoration(
+                    color: DQ.lime,
+                    boxShadow: [
+                      BoxShadow(color: Color(0xFF4F6B06), offset: Offset(8, 8)),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        t('MAAK EEN SQUAD'),
+                        style: inter(10, color: DQ.dark),
+                      ),
+                      const Spacer(),
+                      const DqIcon('Pijl_rechts', color: DQ.dark),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Tap(
+                onTap: () => _vriendToevoegen(context),
+                child: Container(
+                  height: 56,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: DQ.paper),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        t('DOE MEE MET CODE'),
+                        style: inter(10, color: Colors.white),
+                      ),
+                      const Spacer(),
+                      const DqIcon(
+                        LucideIcons.plus,
+                        size: 18,
+                        color: Colors.white,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Je zit in een squad.
+  Widget _metSquad(BuildContext context) {
+    final code = Squad.code ?? '';
+    final leden = Squad.leden;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 80),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeading(
-            kicker: 'NEVER RAVE ALONE',
+            kicker: 'STICK TOGETHER',
             title: 'MY SQUAD',
             action: OutlineSquare(
               icon: LucideIcons.plus,
@@ -64,7 +173,7 @@ class CrewScreen extends StatelessWidget {
                             ),
                             const Spacer(),
                             Text(
-                              crewCode,
+                              code,
                               style: bc(
                                 28,
                                 spacing: 2,
@@ -80,9 +189,7 @@ class CrewScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(13),
                       child: Tap(
                         onTap: () {
-                          Clipboard.setData(
-                            const ClipboardData(text: crewCode),
-                          );
+                          Clipboard.setData(ClipboardData(text: code));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               backgroundColor: DQ.dark,
@@ -110,51 +217,71 @@ class CrewScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          // Volgende meet-up
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(border: Border.all(color: DQ.line)),
-            child: Row(
-              children: [
-                Container(
-                  width: 43,
-                  height: 43,
-                  color: DQ.red,
-                  child: const DqIcon(
-                    'Duo_kaart',
-                    size: 20,
-                    color: Colors.white,
-                  ),
+          // Nog niemand in je squad: uitleg
+          if (leden.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(border: Border.all(color: DQ.line)),
+              child: Text(
+                t(
+                  'Nog niemand in je squad. Deel je code: je vrienden vullen hem in bij DOE MEE MET CODE.',
                 ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        t('VOLGENDE AFSPRAAK'),
-                        style: inter(7, spacing: 1.2, color: DQ.red),
-                      ),
-                      const SizedBox(height: 2),
-                      Text('18:45 · RED STAGE', style: bc(20)),
-                      const SizedBox(height: 2),
-                      Text(
-                        t('POWER HOUR · 4 WARRIORS GAAN'),
-                        style: inter(
-                          8,
-                          weight: FontWeight.w800,
-                          color: DQ.muted,
-                        ),
-                      ),
-                    ],
-                  ),
+                style: inter(
+                  11,
+                  weight: FontWeight.w500,
+                  height: 1.5,
+                  color: const Color(0xFFAAAAAA),
                 ),
-              ],
+              ),
             ),
-          ),
-          const SectionTitle(kicker: 'LIVE LOCATIES', title: 'WARRIORS'),
-          Container(height: 1, color: DQ.line),
-          for (final m in crew)
+          // Volgende meet-up (nu alleen in de demo-squad, later uit de database)
+          if (code == Squad.demoCode)
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(border: Border.all(color: DQ.line)),
+              child: Row(
+                children: [
+                  Container(
+                    width: 43,
+                    height: 43,
+                    color: DQ.red,
+                    child: const DqIcon(
+                      'Duo_kaart',
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t('VOLGENDE AFSPRAAK'),
+                          style: inter(7, spacing: 1.2, color: DQ.red),
+                        ),
+                        const SizedBox(height: 2),
+                        Text('18:45 · RED STAGE', style: bc(20)),
+                        const SizedBox(height: 2),
+                        Text(
+                          t('POWER HOUR · 4 WARRIORS GAAN'),
+                          style: inter(
+                            8,
+                            weight: FontWeight.w800,
+                            color: DQ.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (leden.isNotEmpty) ...[
+            const SectionTitle(kicker: 'LIVE LOCATIES', title: 'WARRIORS'),
+            Container(height: 1, color: DQ.line),
+          ],
+          for (final m in leden)
             Tap(
               onTap: () => _toonProfiel(context, m),
               child: Container(
@@ -219,107 +346,182 @@ class CrewScreen extends StatelessWidget {
                 ),
               ),
             ),
+          // DEMO: testen zonder dat iemand anders hoeft in te loggen
+          if (code != Squad.demoCode) ...[
+            const SizedBox(height: 16),
+            Tap(
+              onTap: () => Squad.voegTestvriendToe(),
+              child: Container(
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(border: Border.all(color: DQ.lime)),
+                child: Text(
+                  t('DEMO: TESTVRIEND TOEVOEGEN'),
+                  style: inter(9, color: DQ.lime),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
+          Tap(
+            onTap: () => Squad.verlaat(),
+            child: Container(
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(border: Border.all(color: DQ.line2)),
+              child: Text(
+                t('SQUAD VERLATEN'),
+                style: inter(9, color: DQ.muted),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  /// + knop: vriend toevoegen met zijn/haar squad-code.
+  /// + knop: meedoen met de squad-code van een vriend.
   void _vriendToevoegen(BuildContext context) {
     final code = TextEditingController();
+    String? fout; // foutmelding onder het invulveld
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: DQ.dark,
       shape: const RoundedRectangleBorder(),
       isScrollControlled: true, // zodat het toetsenbord er niet overheen valt
-      builder: (sheet) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(height: 6, color: DQ.lime),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      t('NIEUWE WARRIOR'),
-                      style: inter(9, color: DQ.lime, spacing: 2),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      t('VRIEND TOEVOEGEN'),
-                      style: bc(40, height: 0.9, color: Colors.white),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t('Vraag je vriend om zijn of haar squad-code (staat in MY SQUAD) en typ hem hieronder.'),
-                      style: inter(
-                        11,
-                        weight: FontWeight.w500,
-                        height: 1.5,
-                        color: const Color(0xFFAAAAAA),
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheet).bottom,
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(height: 6, color: DQ.lime),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        t('NIEUWE WARRIOR'),
+                        style: inter(9, color: DQ.lime, spacing: 2),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: code,
-                      autofocus: true,
-                      textCapitalization: TextCapitalization.characters,
-                      style: bc(26, color: Colors.white, spacing: 2),
-                      cursorColor: DQ.lime,
-                      decoration: InputDecoration(
-                        hintText: t('BIJV. B7U-114'),
-                        hintStyle: bc(
-                          26,
-                          color: const Color(0xFF444444),
-                          spacing: 2,
+                      const SizedBox(height: 6),
+                      Text(
+                        t('DOE MEE MET CODE'),
+                        style: bc(40, height: 0.9, color: Colors.white),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        t(
+                          'Vraag je vriend om zijn of haar squad-code (staat in MY SQUAD) en typ hem hieronder.',
                         ),
-                        filled: true,
-                        fillColor: const Color(0xFF151515),
-                        enabledBorder: const OutlineInputBorder(
-                          borderRadius: BorderRadius.zero,
-                          borderSide: BorderSide(color: DQ.line2),
-                        ),
-                        focusedBorder: const OutlineInputBorder(
-                          borderRadius: BorderRadius.zero,
-                          borderSide: BorderSide(color: DQ.lime),
+                        style: inter(
+                          11,
+                          weight: FontWeight.w500,
+                          height: 1.5,
+                          color: const Color(0xFFAAAAAA),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Tap(
-                      onTap: () {
-                        final tekst = code.text.trim().toUpperCase();
-                        if (tekst.isEmpty) return; // eerst een code typen
-                        Navigator.of(sheet).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: DQ.dark,
-                            content: Text(
-                              '${t('Uitnodiging verstuurd naar')} $tekst',
-                              style: inter(11, color: Colors.white),
-                            ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: code,
+                        autofocus: true,
+                        onChanged: (_) {
+                          if (fout != null) setSheet(() => fout = null);
+                        },
+                        textCapitalization: TextCapitalization.characters,
+                        style: bc(26, color: Colors.white, spacing: 2),
+                        cursorColor: DQ.lime,
+                        decoration: InputDecoration(
+                          hintText: t('BIJV. B7U-114'),
+                          hintStyle: bc(
+                            26,
+                            color: const Color(0xFF444444),
+                            spacing: 2,
                           ),
-                        );
-                      },
-                      child: Container(
-                        height: 52,
-                        color: DQ.lime,
-                        alignment: Alignment.center,
-                        child: Text(
-                          t('TOEVOEGEN'),
-                          style: inter(10, color: DQ.dark),
+                          filled: true,
+                          fillColor: const Color(0xFF151515),
+                          enabledBorder: const OutlineInputBorder(
+                            borderRadius: BorderRadius.zero,
+                            borderSide: BorderSide(color: DQ.line2),
+                          ),
+                          focusedBorder: const OutlineInputBorder(
+                            borderRadius: BorderRadius.zero,
+                            borderSide: BorderSide(color: DQ.lime),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      if (fout != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          fout!,
+                          style: inter(
+                            11,
+                            weight: FontWeight.w500,
+                            color: DQ.red,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      Tap(
+                        onTap: () async {
+                          final tekst = code.text.trim().toUpperCase();
+                          // Eerst controleren of de code klopt
+                          if (!Squad.geldigeCode(tekst)) {
+                            setSheet(
+                              () => fout = t(
+                                'Deze code klopt niet. Een code ziet eruit als B7U-114.',
+                              ),
+                            );
+                            return;
+                          }
+                          if (tekst == Squad.code) {
+                            setSheet(
+                              () => fout = t('Je zit al in deze squad.'),
+                            );
+                            return;
+                          }
+                          // Bestaat deze squad? Zo niet: foutmelding, venster blijft open
+                          if (!await Squad.doeMee(tekst)) {
+                            setSheet(
+                              () => fout = t(
+                                'Deze squad bestaat niet. Check de code nog eens.',
+                              ),
+                            );
+                            return;
+                          }
+                          if (!sheet.mounted) return;
+                          Navigator.of(sheet).pop();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: DQ.dark,
+                              content: Text(
+                                '${t('Je zit nu in squad')} $tekst',
+                                style: inter(11, color: Colors.white),
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          height: 52,
+                          color: DQ.lime,
+                          alignment: Alignment.center,
+                          child: Text(
+                            t('MEEDOEN'),
+                            style: inter(10, color: DQ.dark),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

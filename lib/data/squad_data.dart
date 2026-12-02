@@ -1,0 +1,154 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../theme/dq_theme.dart';
+import 'account.dart';
+import 'festival_data.dart';
+
+/// Squads (groepen vrienden op het festival).
+///
+/// DEMO ZONDER DATABASE: alle squads worden op DIT apparaat bewaard.
+/// Wil je testen met twee mensen? Log uit, log in met een ander
+/// e-mailadres en vul de code in. Dan zitten jullie in dezelfde squad.
+/// De code 'B7U-114' is een demo-squad met de vrienden uit festival_data.dart.
+///
+/// LATER (backend/database): vervang alleen de inhoud van [laad], [maak],
+/// [doeMee] en [verlaat] door API-aanroepen. De schermen blijven hetzelfde.
+class Squad {
+  Squad._();
+
+  /// Demo-squad die altijd bestaat.
+  static const demoCode = 'B7U-114';
+
+  /// Alle squads: code -> lijst met leden {email, naam}.
+  static Map<String, List<Map<String, String>>> _squads = {};
+
+  /// Schermen luisteren hiernaar: verandert er iets, dan bouwen ze opnieuw.
+  static final ValueNotifier<int> versie = ValueNotifier(0);
+
+  static String get _ik => Account.email.isEmpty ? 'jij' : Account.email;
+
+  /// Code van jouw squad. null = je zit nog niet in een squad.
+  static String? get code {
+    for (final e in _squads.entries) {
+      if (e.value.any((lid) => lid['email'] == _ik)) return e.key;
+    }
+    return null;
+  }
+
+  static bool get heeftSquad => code != null;
+
+  /// Wie zit er in je squad (zonder jezelf).
+  static List<CrewMember> get leden {
+    final mijnCode = code;
+    if (mijnCode == null) return const [];
+    final anderen = [
+      for (final lid in _squads[mijnCode]!)
+        if (lid['email'] != _ik) _alsCrew(lid['naam'] ?? '?'),
+    ];
+    // De demo-squad heeft ook de demo-vrienden
+    return mijnCode == demoCode ? [...crew, ...anderen] : anderen;
+  }
+
+  /// Bij het starten van de app: squads ophalen.
+  static Future<void> laad() async {
+    final prefs = await SharedPreferences.getInstance();
+    final tekst = prefs.getString('squads');
+    _squads = {};
+    if (tekst != null) {
+      final data = jsonDecode(tekst) as Map<String, dynamic>;
+      _squads = {
+        for (final e in data.entries)
+          e.key: [
+            for (final lid in e.value as List)
+              Map<String, String>.from(lid as Map),
+          ],
+      };
+    }
+    _squads.putIfAbsent(demoCode, () => []);
+  }
+
+  /// Klopt de vorm van de code? 3 letters/cijfers, streepje, 3 cijfers.
+  static bool geldigeCode(String tekst) =>
+      RegExp(r'^[A-Z0-9]{3}-[0-9]{3}$').hasMatch(tekst);
+
+  /// Nieuwe squad maken: je krijgt een eigen code om te delen.
+  static Future<String> maak() async {
+    const tekens = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // geen O/0 en I/1
+    final r = Random();
+    String nieuw;
+    do {
+      final voor = List.generate(3, (_) => tekens[r.nextInt(tekens.length)]);
+      nieuw = '${voor.join()}-${r.nextInt(900) + 100}';
+    } while (_squads.containsKey(nieuw));
+    _haalMijWeg();
+    _squads[nieuw] = [_mij()];
+    await _bewaar();
+    return nieuw;
+  }
+
+  /// Meedoen met de squad van een vriend. false = die squad bestaat niet.
+  static Future<bool> doeMee(String squadCode) async {
+    if (!_squads.containsKey(squadCode)) return false;
+    _haalMijWeg();
+    _squads[squadCode]!.add(_mij());
+    await _bewaar();
+    return true;
+  }
+
+  /// Squad verlaten.
+  static Future<void> verlaat() async {
+    _haalMijWeg();
+    await _bewaar();
+  }
+
+  static Map<String, String> _mij() {
+    final naam = _ik.split('@').first.toUpperCase();
+    return {'email': _ik, 'naam': naam};
+  }
+
+  /// Haal jezelf uit je huidige squad.
+  /// De squad zelf blijft bestaan, dus de code blijft geldig.
+  static void _haalMijWeg() {
+    for (final leden in _squads.values) {
+      leden.removeWhere((lid) => lid['email'] == _ik);
+    }
+  }
+
+  /// DEMO: zet een nep-vriend in je squad, om te testen zonder in te loggen.
+  static Future<void> voegTestvriendToe() async {
+    final mijnCode = code;
+    if (mijnCode == null) return;
+    const namen = ['SAM', 'NOOR', 'LUCA', 'JADE', 'MILAN', 'FENNA'];
+    final leden = _squads[mijnCode]!;
+    final vrij = namen.where((n) => !leden.any((l) => l['naam'] == n));
+    if (vrij.isEmpty) return;
+    final naam = vrij.first;
+    leden.add({'email': 'test-${naam.toLowerCase()}', 'naam': naam});
+    await _bewaar();
+  }
+
+  static Future<void> _bewaar() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('squads', jsonEncode(_squads));
+    versie.value++;
+  }
+
+  /// Een lid tonen zoals de demo-vrienden (blokje met letters).
+  static CrewMember _alsCrew(String naam) {
+    const kleuren = [DQ.lime, DQ.cyan, DQ.orange, DQ.fuchsia, DQ.yellow];
+    final kleur =
+        kleuren[naam.codeUnits.fold(0, (a, b) => a + b) % kleuren.length];
+    final letters = naam.replaceAll(RegExp('[^A-Z0-9]'), '');
+    return CrewMember(
+      letters.length >= 2 ? letters.substring(0, 2) : letters.padRight(2, '?'),
+      naam,
+      'HIDDEN', // locatie komt pas als de database er is
+      kleur,
+      darkText: kleur != DQ.fuchsia,
+    );
+  }
+}

@@ -5,6 +5,7 @@ import 'app_shell.dart';
 import 'data/account.dart';
 import 'data/instellingen.dart';
 import 'data/profielfoto.dart';
+import 'data/squad_data.dart';
 import 'data/taal.dart';
 import 'data/weer.dart';
 import 'theme/dq_theme.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   await Taal.laad(); // NL of EN
   await Account.laad(); // is er al iemand ingelogd?
   await Profielfoto.laad(); // bewaarde profielfoto ophalen
+  await Squad.laad(); // zat je al in een squad?
   Weer.start(); // het weer ophalen (en elke 15 min opnieuw)
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
