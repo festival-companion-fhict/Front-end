@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/looproute.dart';
 import '../theme/dq_theme.dart';
 import 'common.dart';
 
@@ -279,8 +280,10 @@ class FestivalKaart extends StatelessWidget {
     this.selected = '',
     this.onSelect,
     this.userMapPoint,
+    this.route,
   });
 
+  final LoopRoute? route; // looproute over de paden (of null)
   final String filter; // welke filterknop actief is
   final String selected; // welke stage geselecteerd is
   final ValueChanged<String>? onSelect;
@@ -305,6 +308,14 @@ class FestivalKaart extends StatelessWidget {
                 child: Image.asset(_afbeelding, fit: BoxFit.fill),
               ),
 
+              // Looproute over de paden
+              if (route case final r?)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(painter: _RoutePainter(r, sx, sy)),
+                  ),
+                ),
+
               // Stages: onzichtbare knoppen boven elke stage
               for (final s in kaartStages)
                 Positioned(
@@ -315,7 +326,7 @@ class FestivalKaart extends StatelessWidget {
                   child: Tap(
                     onTap: () {
                       onSelect?.call(s.naam);
-                      toonStageInfo(context, s);
+                      toonStageInfo(context, s, lopen: _afstand(s.vak.center));
                     },
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -343,7 +354,8 @@ class FestivalKaart extends StatelessWidget {
                   child: Opacity(
                     opacity: 1,
                     child: Tap(
-                      onTap: () => toonPuntInfo(context, p),
+                      onTap: () =>
+                          toonPuntInfo(context, p, lopen: _afstand(p.plek)),
                       child: Container(
                         width: 12,
                         height: 12,
@@ -396,6 +408,16 @@ class FestivalKaart extends StatelessWidget {
     );
   }
 
+  /// Echte afstand over de paden vanaf jouw locatie, bijv. '420 M · 6 MIN'.
+  /// Zonder locatie: null (dan zie je de vaste looptijd).
+  String? _afstand(Offset naar) {
+    final ik = userMapPoint;
+    if (ik == null) return null;
+    final r = Looproute.bereken(ik, naar);
+    if (r == null) return null;
+    return '${r.afstandTekst} · ${r.minuten} MIN';
+  }
+
   Widget _crew(double x, double y, String letters, Color kleur) => Positioned(
     left: x - 6,
     top: y - 6,
@@ -417,18 +439,21 @@ class FestivalKaart extends StatelessWidget {
 //  INFO-SCHERMEN die omhoog schuiven
 // ─────────────────────────────────────────────────────────────
 
-void toonStageInfo(BuildContext context, KaartStage s) {
+void toonStageInfo(BuildContext context, KaartStage s, {String? lopen}) {
   _toonInfo(
     context,
     kleur: s.kleur,
     kicker: 'STAGE',
     titel: s.naam,
     blokken: [('NU LIVE', s.nu), ('DAARNA', s.straks)],
-    regels: [('Menigde', 'DRUKTE', s.drukte), ('Navigatie', 'LOPEN', s.lopen)],
+    regels: [
+      ('Menigde', 'DRUKTE', s.drukte),
+      ('Navigatie', 'LOPEN', lopen ?? s.lopen),
+    ],
   );
 }
 
-void toonPuntInfo(BuildContext context, KaartPunt p) {
+void toonPuntInfo(BuildContext context, KaartPunt p, {String? lopen}) {
   final stijl = puntStijl[p.soort]!;
   _toonInfo(
     context,
@@ -436,7 +461,7 @@ void toonPuntInfo(BuildContext context, KaartPunt p) {
     kicker: stijl.$3,
     titel: p.titel,
     tekst: p.info,
-    regels: [('Navigatie', 'LOPEN', p.lopen)],
+    regels: [('Navigatie', 'LOPEN', lopen ?? p.lopen)],
   );
 }
 
@@ -569,4 +594,48 @@ void _toonInfo(
       ),
     ),
   );
+}
+
+/// Tekent de looproute: een witte lijn met rode rand en een stip bij het doel.
+class _RoutePainter extends CustomPainter {
+  const _RoutePainter(this.route, this.sx, this.sy);
+
+  final LoopRoute route;
+  final double sx;
+  final double sy;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final punten = [for (final p in route.punten) Offset(p.dx * sx, p.dy * sy)];
+    if (punten.length < 2) return;
+    final lijn = Path()..moveTo(punten.first.dx, punten.first.dy);
+    for (final p in punten.skip(1)) {
+      lijn.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(
+      lijn,
+      Paint()
+        ..color = DQ.red
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawPath(
+      lijn,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    // Doel
+    canvas.drawCircle(punten.last, 5, Paint()..color = Colors.white);
+    canvas.drawCircle(punten.last, 3, Paint()..color = DQ.red);
+  }
+
+  @override
+  bool shouldRepaint(_RoutePainter old) =>
+      old.route != route || old.sx != sx || old.sy != sy;
 }

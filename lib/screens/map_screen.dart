@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
+import '../data/looproute.dart';
 import '../data/map_coordinates.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
@@ -52,6 +53,78 @@ class _MapScreenState extends State<MapScreen> {
       ..setTranslationRaw(-180.0, -160.0, 0.0),
   );
 
+  // Looproute
+  bool _routeAan = false;
+  LoopRoute? _route;
+  (Offset, String)? _routeVoor; // voor welke plek + stage _route berekend is
+
+  @override
+  void initState() {
+    super.initState();
+    // Komt de gebruiker van een andere pagina (bijv. een artiest)?
+    if (kaartStartFilter.isNotEmpty) _filter = kaartStartFilter;
+    if (kaartStartSelectie.isNotEmpty) _selected = kaartStartSelectie;
+    final routeMeteen = kaartStartRoute;
+    kaartStartFilter = '';
+    kaartStartSelectie = '';
+    kaartStartRoute = false;
+    // Paden inlezen voor de looproute
+    Looproute.laad().then((_) {
+      if (mounted) setState(() {});
+    });
+    if (routeMeteen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startRoute());
+    }
+  }
+
+  /// GO: route aan (en locatie volgen als dat nog niet aan staat).
+  Future<void> _startRoute() async {
+    if (_routeAan) {
+      setState(() => _routeAan = false);
+      return;
+    }
+    setState(() => _routeAan = true);
+    final ik = _userMapPoint;
+    if (ik != null) {
+      _gecentreerd = true;
+      _centreerOp(ik);
+    } else {
+      _gecentreerd = false;
+    }
+    if (_locationSubscription == null) await _startLocationTracking();
+  }
+
+  double _kaartBreedte = 0;
+  bool _gecentreerd = false; // al naar je locatie geschoven?
+
+  /// Schuif de kaart zo dat [punt] (pixels van de kaart) in het midden staat.
+  void _centreerOp(Offset punt) {
+    if (_kaartBreedte == 0) return;
+    const zoom = 2.0;
+    final schaal = _kaartBreedte / festivalMapWidth * zoom;
+    final hoogte = _kaartBreedte * festivalMapHeight / festivalMapWidth;
+    final x = (_kaartBreedte / 2 - punt.dx * schaal).clamp(
+      _kaartBreedte * (1 - zoom),
+      0.0,
+    );
+    final y = (hoogte / 2 - punt.dy * schaal).clamp(hoogte * (1 - zoom), 0.0);
+    _kaartZoom.value = Matrix4.diagonal3Values(zoom, zoom, 1.0)
+      ..setTranslationRaw(x, y, 0.0);
+  }
+
+  /// De route van jouw plek naar de gekozen stage, over de paden.
+  /// Wordt alleen opnieuw berekend als je locatie of je keuze verandert.
+  LoopRoute? get _huidigeRoute {
+    final ik = _userMapPoint;
+    if (!_routeAan || ik == null || !Looproute.klaar) return null;
+    if (_routeVoor != (ik, _selected)) {
+      final doel = kaartStages.where((s) => s.naam == _selected).firstOrNull;
+      _route = doel == null ? null : Looproute.bereken(ik, doel.vak.center);
+      _routeVoor = (ik, _selected);
+    }
+    return _route;
+  }
+
   @override
   void dispose() {
     unawaited(_locationSubscription?.cancel());
@@ -68,6 +141,7 @@ class _MapScreenState extends State<MapScreen> {
       await subscription.cancel();
       if (!mounted) return;
       setState(() {
+        _routeAan = false;
         _userMapPoint = null;
         _locationAccuracy = null;
         _locationMessage = 'Locatie volgen gestopt.';
@@ -147,6 +221,11 @@ class _MapScreenState extends State<MapScreen> {
                 position.longitude,
               );
               if (!mounted) return;
+              // Eerste keer je locatie met de route aan: kaart naar jou toe
+              if (point != null && _routeAan && !_gecentreerd) {
+                _gecentreerd = true;
+                _centreerOp(point);
+              }
               setState(() {
                 _userMapPoint = point;
                 _locationAccuracy = position.accuracy;
@@ -389,20 +468,32 @@ class _MapScreenState extends State<MapScreen> {
           const SizedBox(height: 10),
           _locationControls(),
           const SizedBox(height: 10),
-          ClipRect(
-            child: InteractiveViewer(
-              transformationController: _kaartZoom,
-              minScale: 1,
-              maxScale: 4,
-              child: FestivalKaart(
-                filter: _filter,
-                selected: _selected,
-                onSelect: (stage) => setState(() => _selected = stage),
-                userMapPoint: _userMapPoint,
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, box) {
+              _kaartBreedte = box.maxWidth;
+              return ClipRect(
+                child: InteractiveViewer(
+                  transformationController: _kaartZoom,
+                  minScale: 1,
+                  maxScale: 4,
+                  child: FestivalKaart(
+                    filter: _filter,
+                    selected: _selected,
+                    onSelect: (stage) => setState(() => _selected = stage),
+                    userMapPoint: _userMapPoint,
+                    route: _huidigeRoute,
+                  ),
+                ),
+              );
+            },
           ),
-          _MapSheet(selected: _selected, onGo: () => widget.go(DqPage.lineup)),
+          _MapSheet(
+            selected: _selected,
+            routeAan: _routeAan,
+            route: _huidigeRoute,
+            heeftLocatie: _userMapPoint != null,
+            onGo: _startRoute,
+          ),
         ],
       ),
     );
@@ -756,10 +847,27 @@ class _CrewDot extends StatelessWidget {
 }
 
 class _MapSheet extends StatelessWidget {
-  const _MapSheet({required this.selected, required this.onGo});
+  const _MapSheet({
+    required this.selected,
+    required this.onGo,
+    required this.routeAan,
+    required this.route,
+    required this.heeftLocatie,
+  });
 
   final String selected;
   final VoidCallback onGo;
+  final bool routeAan;
+  final LoopRoute? route;
+  final bool heeftLocatie;
+
+  /// Bijv. '420 M · 6 MIN LOPEN'.
+  String get _routeTekst {
+    final r = route;
+    if (r != null) return '${r.afstandTekst} · ${r.minuten} ${t('MIN LOPEN')}';
+    if (routeAan && !heeftLocatie) return t('WACHTEN OP JE LOCATIE...');
+    return t('TIK OP GO VOOR DE ROUTE');
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -794,7 +902,7 @@ class _MapSheet extends StatelessWidget {
                     const DqIcon('Stages', size: 13, color: DQ.red),
                     const SizedBox(width: 3),
                     Text(
-                      'BUSY · 8 MIN WALK',
+                      _routeTekst,
                       style: inter(8, weight: FontWeight.w800, color: DQ.dark),
                     ),
                   ],
@@ -809,13 +917,20 @@ class _MapSheet extends StatelessWidget {
               child: Container(
                 width: 58,
                 height: 58,
-                color: DQ.red,
+                color: routeAan ? DQ.dark : DQ.red,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const DqIcon('Navigatie', size: 20, color: Colors.white),
+                    Icon(
+                      routeAan ? LucideIcons.x : LucideIcons.navigation,
+                      size: 20,
+                      color: Colors.white,
+                    ),
                     const SizedBox(height: 2),
-                    Text('GO', style: inter(9, color: Colors.white)),
+                    Text(
+                      routeAan ? 'STOP' : 'GO',
+                      style: inter(9, color: Colors.white),
+                    ),
                   ],
                 ),
               ),
