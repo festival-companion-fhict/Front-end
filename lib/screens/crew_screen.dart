@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
 import '../data/festival_data.dart';
+import '../data/profielfoto.dart';
 import '../data/squad_data.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
@@ -296,11 +297,18 @@ class CrewScreen extends StatelessWidget {
                       height: 42,
                       color: m.color,
                       alignment: Alignment.center,
-                      child: Text(
-                        m.initials,
-                        style: inter(
-                          10,
-                          color: m.darkText ? DQ.dark : Colors.white,
+                      // Een kat als profielfoto (geen internet = letters)
+                      child: Image.network(
+                        Profielfoto.katVoor(m.name),
+                        width: 42,
+                        height: 42,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Text(
+                          m.initials,
+                          style: inter(
+                            10,
+                            color: m.darkText ? DQ.dark : Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -551,11 +559,17 @@ class CrewScreen extends StatelessWidget {
                         height: 64,
                         color: m.color,
                         alignment: Alignment.center,
-                        child: Text(
-                          m.initials,
-                          style: bc(
-                            26,
-                            color: m.darkText ? DQ.dark : Colors.white,
+                        child: Image.network(
+                          Profielfoto.katVoor(m.name),
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Text(
+                            m.initials,
+                            style: bc(
+                              26,
+                              color: m.darkText ? DQ.dark : Colors.white,
+                            ),
                           ),
                         ),
                       ),

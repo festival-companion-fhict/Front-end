@@ -15,10 +15,16 @@ class Profielfoto {
   static const _sleutel = 'fb-profielfoto';
 
   /// Zolang je zelf geen foto kiest: een willekeurige kat van cataas.com.
-  /// Elke keer dat de app opstart een andere kat (het getal aan het eind
-  /// zorgt dat de telefoon niet steeds dezelfde kat uit z'n geheugen pakt).
-  static final katUrl =
-      'https://cataas.com/cat?type=square&width=300&r=${Random().nextInt(1 << 30)}';
+  /// Elke keer dat de app opstart een andere kat. Het getal achter 'kat='
+  /// zorgt dat de telefoon niet steeds dezelfde kat uit z'n geheugen pakt.
+  /// (Let op: gebruik niet 'r=', dat betekent bij cataas iets anders.)
+  static final _start = Random().nextInt(1 << 30);
+  static final katUrl = katVoor('ik');
+
+  /// Een eigen kat voor iemand (bijv. een vriend in je squad).
+  /// Dezelfde naam = dezelfde kat, zolang de app open is.
+  static String katVoor(String naam) =>
+      'https://cataas.com/cat?type=square&width=300&kat=${(_start + naam.hashCode).abs()}';
 
   /// Bij het opstarten: bewaarde foto ophalen.
   static Future<void> laad() async {
