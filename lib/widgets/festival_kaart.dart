@@ -278,16 +278,17 @@ class FestivalKaart extends StatelessWidget {
     this.filter = 'STAGES',
     this.selected = '',
     this.onSelect,
+    this.userMapPoint,
   });
 
   final String filter; // welke filterknop actief is
   final String selected; // welke stage geselecteerd is
   final ValueChanged<String>? onSelect;
+  final Offset? userMapPoint;
 
   static const _afbeelding = 'assets/images/Festival kaart naam.png';
   static const _imgW = 1337.0;
   static const _imgH = 1176.0;
-  static const _jij = Offset(915, 640); // "je bent hier"
 
   @override
   Widget build(BuildContext context) {
@@ -364,29 +365,30 @@ class FestivalKaart extends StatelessWidget {
               _crew(1000 * sx, 640 * sy, 'MA', DQ.lime),
               _crew(690 * sx, 612 * sy, 'EM', DQ.cyan),
 
-              // Je bent hier
-              Positioned(
-                left: _jij.dx * sx - 7,
-                top: _jij.dy * sy - 7,
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: Color(0x55FF2134),
-                    shape: BoxShape.circle,
-                  ),
+              if (userMapPoint case final point?)
+                Positioned(
+                  left: point.dx * sx - 7,
+                  top: point.dy * sy - 7,
                   child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: DQ.red,
+                    key: const ValueKey('user-location-marker'),
+                    width: 14,
+                    height: 14,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0x55FF2134),
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: DQ.red,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           );
         },

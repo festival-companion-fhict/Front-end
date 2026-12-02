@@ -52,7 +52,8 @@ const _engels = <String, String>{
   'ROUTE': 'ROUTE',
 
   // Startscherm
-  'Alles wat je vandaag nodig hebt. Live schema, drukte, routes, waarschuwingen en je crew.': 'Everything you need today. Live line-up, crowds, routes, alerts and your crew.',
+  'Alles wat je vandaag nodig hebt. Live schema, drukte, routes, waarschuwingen en je crew.':
+      'Everything you need today. Live line-up, crowds, routes, alerts and your crew.',
   'TERREIN OPEN': 'GROUNDS OPEN',
   'Updates zijn live': 'Updates are live',
   'Droog tot 23:00': 'Dry until 23:00',
@@ -122,7 +123,8 @@ const _engels = <String, String>{
   'ALGEMEEN': 'GENERAL',
   'ARTIESTEN': 'ARTISTS',
   'EXTRA WATERPUNTEN OPEN': 'EXTRA WATER POINTS OPEN',
-  'Door de warmte zijn extra tappunten geopend naast RED en BLUE. Drink voldoende.': 'Because of the heat, extra water taps are open next to RED and BLUE. Drink enough.',
+  'Door de warmte zijn extra tappunten geopend naast RED en BLUE. Drink voldoende.':
+      'Because of the heat, extra water taps are open next to RED and BLUE. Drink enough.',
   'POWER HOUR IS 10 MIN VERTRAAGD': 'POWER HOUR IS 10 MIN DELAYED',
   'PUSHBERICHTEN': 'PUSH NOTIFICATIONS',
   'MELDINGEN': 'NOTIFICATIONS',
@@ -133,7 +135,8 @@ const _engels = <String, String>{
 
   // MELDEN
   'GEEN DIRECT GEVAAR?': 'NO DIRECT DANGER?',
-  'Voor direct gevaar gebruik je altijd de rode SOS-knop. Deze melding gaat naar het terreinteam.': 'For direct danger always use the red SOS button. This report goes to the site team.',
+  'Voor direct gevaar gebruik je altijd de rode SOS-knop. Deze melding gaat naar het terreinteam.':
+      'For direct danger always use the red SOS button. This report goes to the site team.',
   'WAT WIL JE MELDEN?': 'WHAT DO YOU WANT TO REPORT?',
   'WAT IS ER AAN DE HAND?': "WHAT'S GOING ON?",
   'WAAR IS HET?': 'WHERE IS IT?',
@@ -190,13 +193,36 @@ const _engels = <String, String>{
   'LIVE LOCATIES': 'LIVE LOCATIONS',
   'NIEUWE WARRIOR': 'NEW WARRIOR',
   'VRIEND TOEVOEGEN': 'ADD FRIEND',
-  'Vraag je vriend om zijn of haar squad-code (staat in MY SQUAD) en typ hem hieronder.': 'Ask your friend for their squad code (it is in MY SQUAD) and type it below.',
+  'Vraag je vriend om zijn of haar squad-code (staat in MY SQUAD) en typ hem hieronder.':
+      'Ask your friend for their squad code (it is in MY SQUAD) and type it below.',
   'BIJV. B7U-114': 'E.G. B7U-114',
   'TOEVOEGEN': 'ADD',
   'LOCATIE': 'LOCATION',
   'VERBORGEN': 'HIDDEN',
   'LAATST GEZIEN': 'LAST SEEN',
   'STUUR PING': 'SEND PING',
+  'VOLG MIJN LOCATIE': 'TRACK MY LOCATION',
+  'STOP LOCATIEVOLGEN': 'STOP LOCATION TRACKING',
+  'LOCATIE OPHALEN...': 'GETTING LOCATION...',
+  'Je locatie wordt opgehaald…': 'Getting your location…',
+  'Wachten op GPS-signaal…': 'Waiting for a GPS fix…',
+  'Je locatie wordt live bijgewerkt.': 'Your location is updating live.',
+  'Locatie volgen gestopt.': 'Location tracking stopped.',
+  'Locatieservices staan uit. Schakel locatie in op je apparaat.':
+      'Location services are off. Turn on location on your device.',
+  'Locatietoestemming geweigerd. Sta locatie toe om je positie op de kaart te zien.':
+      'Location permission denied. Allow location to show your position on the map.',
+  'Locatietoestemming permanent geweigerd. Schakel toegang in via Instellingen.':
+      'Location permission permanently denied. Enable access in Settings.',
+  'Locatietoestemming kan niet worden vastgesteld. Controleer de app-instellingen.':
+      'Could not determine location permission. Check app settings.',
+  'Je bent buiten het in kaart gebrachte terrein.':
+      'You are outside the mapped festival area.',
+  'Locatie kon niet worden opgehaald.': 'Could not get your location.',
+  'Instellingen konden niet worden geopend.': 'Could not open settings.',
+  'LOCATIE-INSTELLINGEN OPENEN': 'OPEN LOCATION SETTINGS',
+  'APP-INSTELLINGEN OPENEN': 'OPEN APP SETTINGS',
+  'Nauwkeurigheid': 'Accuracy',
 
   // PROFIEL
   'TOEGANG': 'ACCESS',
@@ -208,7 +234,8 @@ const _engels = <String, String>{
 
   // SOS
   'Levensgevaarlijk? ': 'Life-threatening? ',
-  'Bel eerst zelf 112. Gebruik daarna SOS, zodat het team op het terrein weet waar je bent.': 'Call 112 yourself first. Then use SOS so the team on site knows where you are.',
+  'Bel eerst zelf 112. Gebruik daarna SOS, zodat het team op het terrein weet waar je bent.':
+      'Call 112 yourself first. Then use SOS so the team on site knows where you are.',
   'NOODSIGNAAL': 'EMERGENCY SIGNAL',
   'WAAR HEB JE\nHULP BIJ?': 'WHAT DO\nYOU NEED?',
   'Je locatie wordt direct naar het hulpteam gestuurd.':
@@ -258,7 +285,7 @@ const _engels = <String, String>{
   'Zodra het zover is vind je hier de line-up, de kaart en je crew.':
       "As soon as it's ready, you'll find the line-up, the map and your crew here.",
   'TERUG NAAR': 'BACK TO',
-    // Line-up en tijd
+  // Line-up en tijd
   'HIERNA': 'UP NEXT',
   'Begint over': 'Starts in',
   'minuten': 'minutes',
