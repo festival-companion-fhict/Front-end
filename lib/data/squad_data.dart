@@ -23,6 +23,17 @@ class Squad {
   /// Demo-squad die altijd bestaat.
   static const demoCode = 'B7U-114';
 
+  /// Hoeveel mensen er maximaal in een squad mogen (jijzelf meegeteld).
+  static const maxLeden = 10;
+
+  /// Hoeveel mensen zitten er in deze squad (ook de demo-vrienden)?
+  static int aantal(String squadCode) =>
+      (_squads[squadCode]?.length ?? 0) +
+      (squadCode == demoCode ? crew.length : 0);
+
+  /// Zit jouw squad al vol?
+  static bool get vol => code != null && aantal(code!) >= maxLeden;
+
   /// Alle squads: code -> lijst met leden {email, naam}.
   static Map<String, List<Map<String, String>>> _squads = {};
 
@@ -90,13 +101,19 @@ class Squad {
     return nieuw;
   }
 
-  /// Meedoen met de squad van een vriend. false = die squad bestaat niet.
-  static Future<bool> doeMee(String squadCode) async {
-    if (!_squads.containsKey(squadCode)) return false;
+  /// Meedoen met de squad van een vriend.
+  /// Geeft een foutmelding terug, of null als het gelukt is.
+  static Future<String?> doeMee(String squadCode) async {
+    if (!_squads.containsKey(squadCode)) {
+      return 'Deze squad bestaat niet. Check de code nog eens.';
+    }
+    if (aantal(squadCode) >= maxLeden) {
+      return 'Deze squad is vol (max. 10 mensen).';
+    }
     _haalMijWeg();
     _squads[squadCode]!.add(_mij());
     await _bewaar();
-    return true;
+    return null;
   }
 
   /// Squad verlaten.
@@ -106,7 +123,10 @@ class Squad {
   }
 
   static Map<String, String> _mij() {
-    final naam = _ik.split('@').first.toUpperCase();
+    // Je voornaam, of anders het stukje voor de @ van je e-mail
+    final naam = Account.voornaam.isNotEmpty
+        ? Account.voornaam.toUpperCase()
+        : _ik.split('@').first.toUpperCase();
     return {'email': _ik, 'naam': naam};
   }
 
@@ -121,8 +141,18 @@ class Squad {
   /// DEMO: zet een nep-vriend in je squad, om te testen zonder in te loggen.
   static Future<void> voegTestvriendToe() async {
     final mijnCode = code;
-    if (mijnCode == null) return;
-    const namen = ['SAM', 'NOOR', 'LUCA', 'JADE', 'MILAN', 'FENNA'];
+    if (mijnCode == null || vol) return; // geen squad, of al 10 mensen
+    const namen = [
+      'SAM',
+      'NOOR',
+      'LUCA',
+      'JADE',
+      'MILAN',
+      'FENNA',
+      'DAAN',
+      'LIZ',
+      'BRAM',
+    ];
     final leden = _squads[mijnCode]!;
     final vrij = namen.where((n) => !leden.any((l) => l['naam'] == n));
     if (vrij.isEmpty) return;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../data/account.dart';
 import '../app_shell.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/chrome.dart';
@@ -230,7 +231,7 @@ class _Poster extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  'LOREM IPSUM',
+                                  Account.volledigeNaam,
                                   style: bc(23, color: DQ.dark),
                                 ),
                                 const Text(

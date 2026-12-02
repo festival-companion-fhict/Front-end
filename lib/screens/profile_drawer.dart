@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../app_shell.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
+import '../data/account.dart';
 import '../data/instellingen.dart';
 import '../data/profielfoto.dart';
 import '../widgets/common.dart';
@@ -77,8 +78,9 @@ class ProfileDrawer extends StatelessWidget {
                             style: inter(8, spacing: 1.5, color: DQ.red),
                           ),
                           const SizedBox(height: 6),
+                          // Je naam (zoals je hem bij het inloggen invulde)
                           Text(
-                            'LOREM\nIPSUM',
+                            '${Account.eersteRegel}\n${Account.tweedeRegel}',
                             style: bc(42, italic: true, height: 0.85),
                           ),
                           const SizedBox(height: 24),
@@ -270,7 +272,7 @@ class _Profielfoto extends StatelessWidget {
                       height: 77,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) =>
-                          Text('LI', style: bc(25, color: DQ.dark)),
+                          Text(Account.voorletters, style: bc(25, color: DQ.dark)),
                     )
                   : Image.memory(
                       foto,

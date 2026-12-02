@@ -347,7 +347,7 @@ class CrewScreen extends StatelessWidget {
               ),
             ),
           // DEMO: testen zonder dat iemand anders hoeft in te loggen
-          if (code != Squad.demoCode) ...[
+          if (code != Squad.demoCode && !Squad.vol) ...[
             const SizedBox(height: 16),
             Tap(
               onTap: () => Squad.voegTestvriendToe(),
@@ -485,13 +485,11 @@ class CrewScreen extends StatelessWidget {
                             );
                             return;
                           }
-                          // Bestaat deze squad? Zo niet: foutmelding, venster blijft open
-                          if (!await Squad.doeMee(tekst)) {
-                            setSheet(
-                              () => fout = t(
-                                'Deze squad bestaat niet. Check de code nog eens.',
-                              ),
-                            );
+                          // Bestaat deze squad en is er nog plek?
+                          // Zo niet: foutmelding, venster blijft open
+                          final melding = await Squad.doeMee(tekst);
+                          if (melding != null) {
+                            setSheet(() => fout = t(melding));
                             return;
                           }
                           if (!sheet.mounted) return;

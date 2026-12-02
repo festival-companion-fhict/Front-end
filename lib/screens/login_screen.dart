@@ -19,22 +19,36 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _wachtwoord = TextEditingController();
+  final _voornaam = TextEditingController();
+  final _tussenvoegsel = TextEditingController();
+  final _achternaam = TextEditingController();
   bool _fout = false;
 
   @override
   void dispose() {
     _email.dispose();
     _wachtwoord.dispose();
+    _voornaam.dispose();
+    _tussenvoegsel.dispose();
+    _achternaam.dispose();
     super.dispose();
   }
 
   Future<void> _inloggen() async {
     final email = _email.text.trim();
-    if (!email.contains('@') || _wachtwoord.text.isEmpty) {
+    if (!email.contains('@') ||
+        _wachtwoord.text.isEmpty ||
+        _voornaam.text.trim().isEmpty ||
+        _achternaam.text.trim().isEmpty) {
       setState(() => _fout = true);
       return;
     }
-    await Account.inloggen(email);
+    await Account.inloggen(
+      email,
+      voor: _voornaam.text,
+      tussen: _tussenvoegsel.text,
+      achter: _achternaam.text,
+    );
     widget.onIngelogd();
   }
 
@@ -77,12 +91,43 @@ class _LoginScreenState extends State<LoginScreen> {
                       hint: t('Wachtwoord'),
                       geheim: true,
                       onChanged: () => setState(() => _fout = false),
-                      onKlaar: _inloggen,
+                    ),
+                    const SizedBox(height: 10),
+                    _Veld(
+                      controller: _voornaam,
+                      hint: t('Voornaam'),
+                      toetsenbord: TextInputType.name,
+                      onChanged: () => setState(() => _fout = false),
+                    ),
+                    const SizedBox(height: 10),
+                    // Tussenvoegsel (smal, mag leeg) + achternaam
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 110,
+                          child: _Veld(
+                            controller: _tussenvoegsel,
+                            hint: t('Tussenv.'),
+                            toetsenbord: TextInputType.name,
+                            onChanged: () => setState(() => _fout = false),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _Veld(
+                            controller: _achternaam,
+                            hint: t('Achternaam'),
+                            toetsenbord: TextInputType.name,
+                            onChanged: () => setState(() => _fout = false),
+                            onKlaar: _inloggen,
+                          ),
+                        ),
+                      ],
                     ),
                     if (_fout) ...[
                       const SizedBox(height: 8),
                       Text(
-                        t('Vul je e-mail en wachtwoord in.'),
+                        t('Vul je e-mail, wachtwoord, voornaam en achternaam in.'),
                         style: fbTekst(13, color: FB.roze),
                       ),
                     ],

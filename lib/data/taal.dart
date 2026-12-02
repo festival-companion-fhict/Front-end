@@ -279,7 +279,11 @@ const _engels = <String, String>{
   'E-mail': 'Email',
   'Wachtwoord': 'Password',
   'INLOGGEN': 'LOG IN',
-  'Vul je e-mail en wachtwoord in.': 'Enter your email and password.',
+  'Vul je e-mail, wachtwoord, voornaam en achternaam in.':
+      'Enter your email, password, first name and last name.',
+  'Voornaam': 'First name',
+  'Tussenv.': 'Prefix',
+  'Achternaam': 'Last name',
   'Demo: elk e-mailadres met een wachtwoord werkt.':
       'Demo: any email address with a password works.',
   'Ingelogd als': 'Logged in as',
@@ -315,6 +319,7 @@ const _engels = <String, String>{
   'Je zit nu in squad': "You're now in squad",
   'MEEDOEN': 'JOIN',
   'DEMO: TESTVRIEND TOEVOEGEN': 'DEMO: ADD TEST FRIEND',
+  'Deze squad is vol (max. 10 mensen).': 'This squad is full (max. 10 people).',
   'Deze squad bestaat niet. Check de code nog eens.':
       "That squad doesn't exist. Check the code again.",
   // Line-up en tijd
