@@ -18,7 +18,7 @@ class FestivalBalk extends StatelessWidget {
   });
 
   /// Zo breed is de balk. Het startscherm houdt hier rekening mee.
-  static const double breedte = 64;
+  static const double breedte = 54;
 
   final Festival gekozen;
   final ValueChanged<Festival> onKies;
@@ -49,8 +49,8 @@ class FestivalBalk extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: Image.asset(
                 'assets/festibestie/icoon.png',
-                width: 44,
-                height: 44,
+                width: 38,
+                height: 38,
               ),
             ),
           ),
@@ -64,18 +64,27 @@ class FestivalBalk extends StatelessWidget {
             ),
           ),
           // Festivals: de lijst begint onderaan en loopt naar boven
+          // De icoontjes worden zo groot dat ze allemaal passen
+          // (maximaal 42, minimaal 30), ook op een kleine telefoon.
           Expanded(
-            child: ListView(
-              reverse: true,
-              padding: EdgeInsets.only(bottom: pad.bottom + 14, top: 12),
-              children: [
-                for (final f in festivals)
-                  _FestivalIcoon(
-                    festival: f,
-                    gekozen: f == gekozen,
-                    onTap: () => onKies(f),
-                  ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final ruimte = box.maxHeight - pad.bottom - 26;
+                final maat = (ruimte / festivals.length - 6).clamp(30.0, 42.0);
+                return ListView(
+                  reverse: true,
+                  padding: EdgeInsets.only(bottom: pad.bottom + 14, top: 12),
+                  children: [
+                    for (final f in festivals)
+                      _FestivalIcoon(
+                        festival: f,
+                        gekozen: f == gekozen,
+                        maat: maat,
+                        onTap: () => onKies(f),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -89,11 +98,13 @@ class _FestivalIcoon extends StatelessWidget {
     required this.festival,
     required this.gekozen,
     required this.onTap,
+    this.maat = 42,
   });
 
   final Festival festival;
   final bool gekozen;
   final VoidCallback onTap;
+  final double maat; // breedte en hoogte van het icoontje
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +112,7 @@ class _FestivalIcoon extends StatelessWidget {
     final open = festival.open;
     final inKleur = open || gekozen;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Tap(
         onTap: onTap,
         child: Center(
@@ -111,21 +122,23 @@ class _FestivalIcoon extends StatelessWidget {
               // Gekozen festival: regenboogrand zoals de streep op de pas
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                width: 50,
-                height: 50,
+                width: maat,
+                height: maat,
                 padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
                   gradient: gekozen ? FB.holo : null,
-                  borderRadius: BorderRadius.circular(17),
+                  borderRadius: BorderRadius.circular(maat * 0.34),
                 ),
                 child: Container(
                   decoration: BoxDecoration(
                     color: FB.nacht,
-                    borderRadius: BorderRadius.circular(15),
+                    borderRadius: BorderRadius.circular(maat * 0.3),
                   ),
                   padding: EdgeInsets.all(gekozen ? 2 : 0),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(gekozen ? 12 : 15),
+                    borderRadius: BorderRadius.circular(
+                      maat * (gekozen ? 0.24 : 0.3),
+                    ),
                     child: logo == null
                         ? ColoredBox(
                             color: FB.vak,
@@ -152,8 +165,8 @@ class _FestivalIcoon extends StatelessWidget {
                   right: -1,
                   bottom: -1,
                   child: Container(
-                    width: 17,
-                    height: 17,
+                    width: 15,
+                    height: 15,
                     decoration: BoxDecoration(
                       color: FB.nacht,
                       shape: BoxShape.circle,
@@ -161,7 +174,7 @@ class _FestivalIcoon extends StatelessWidget {
                     ),
                     child: const Icon(
                       LucideIcons.lock,
-                      size: 9,
+                      size: 8,
                       color: FB.grijs,
                     ),
                   ),

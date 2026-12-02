@@ -94,22 +94,25 @@ class _MapScreenState extends State<MapScreen> {
     if (_locationSubscription == null) await _startLocationTracking();
   }
 
-  double _kaartBreedte = 0;
+  Size _venster = Size.zero; // hoe groot het kaartvak op het scherm is
+  Size _kaart = Size.zero; // hoe groot de kaart zelf is (vult het vak)
   bool _gecentreerd = false; // al naar je locatie geschoven?
+  bool _beginGezet = false; // kaart bij openen al in het midden gezet?
 
   /// Schuif de kaart zo dat [punt] (pixels van de kaart) in het midden staat.
-  void _centreerOp(Offset punt) {
-    if (_kaartBreedte == 0) return;
-    const zoom = 2.0;
-    final schaal = _kaartBreedte / festivalMapWidth * zoom;
-    final hoogte = _kaartBreedte * festivalMapHeight / festivalMapWidth;
-    final x = (_kaartBreedte / 2 - punt.dx * schaal).clamp(
-      _kaartBreedte * (1 - zoom),
+  void _centreerOp(Offset punt, {double zoom = 1.6}) {
+    if (_kaart == Size.zero) return;
+    final schaal = _kaart.width / festivalMapWidth * zoom;
+    final x = (_venster.width / 2 - punt.dx * schaal).clamp(
+      math.min(0.0, _venster.width - _kaart.width * zoom),
       0.0,
     );
-    final y = (hoogte / 2 - punt.dy * schaal).clamp(hoogte * (1 - zoom), 0.0);
+    final y = (_venster.height / 2 - punt.dy * schaal).clamp(
+      math.min(0.0, _venster.height - _kaart.height * zoom),
+      0.0,
+    );
     _kaartZoom.value = Matrix4.diagonal3Values(zoom, zoom, 1.0)
-      ..setTranslationRaw(x, y, 0.0);
+      ..setTranslationRaw(x.toDouble(), y.toDouble(), 0.0);
   }
 
   /// De route van jouw plek naar de gekozen stage, over de paden.
@@ -297,23 +300,24 @@ class _MapScreenState extends State<MapScreen> {
         (_userMapPoint == null ? null : 'Je locatie wordt live bijgewerkt.');
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Tap(
           onTap: _requestingLocation ? null : _toggleLocationTracking,
           child: Container(
-            height: 42,
+            height: 38,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: tracking ? DQ.red : DQ.dark,
+              color: tracking ? DQ.red : const Color(0xE60B0B0B),
               border: Border.all(color: tracking ? DQ.red : DQ.line2),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 if (_requestingLocation)
                   const SizedBox(
-                    width: 15,
-                    height: 15,
+                    width: 14,
+                    height: 14,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
                       color: DQ.paper,
@@ -336,15 +340,28 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                   style: inter(9, weight: FontWeight.w800, color: DQ.paper),
                 ),
+                // Hoe nauwkeurig je locatie is, klein ernaast
+                if (tracking && _locationAccuracy != null) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    '±${_locationAccuracy!.round()} M',
+                    style: inter(8, color: DQ.paper),
+                  ),
+                ],
               ],
             ),
           ),
         ),
-        if (statusMessage != null) ...[
-          const SizedBox(height: 7),
+        // Melding: alleen bij iets belangrijks (niet bij elke GPS-update),
+        // en hij ligt over de kaart heen, dus de kaart springt niet.
+        if (statusMessage != null &&
+            (_locationSettingsTarget != null ||
+                _userMapPoint == null ||
+                _locationMessage != null)) ...[
+          const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            color: DQ.dark,
+            color: const Color(0xE60B0B0B),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -368,13 +385,6 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ],
                 ),
-                if (_locationAccuracy != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    '${t('Nauwkeurigheid')} ±${_locationAccuracy!.round()} m',
-                    style: inter(8, color: DQ.muted),
-                  ),
-                ],
                 if (_locationSettingsTarget != null)
                   TextButton(
                     onPressed: _openLocationSettings,
@@ -411,95 +421,149 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(14, 20, 14, 60),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const PageHeading(
-            kicker: 'YOU ARE HERE',
-            title: 'GROUND MAP',
-            titleSize: 43,
-            action: OutlineSquare(icon: LucideIcons.search),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final (name, icon) in _filters)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Tap(
-                      // Nog een keer tikken = filter uit (alles zien)
-                      onTap: () => setState(
-                        () => _filter = _filter == name ? '' : name,
-                      ),
-                      child: Container(
-                        height: 34,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(
-                          color: _filter == name
-                              ? DQ.paper
-                              : const Color(0xFF121212),
-                          border: Border.all(
-                            color: _filter == name ? DQ.paper : DQ.line2,
+    // Geen pagina die op en neer scrolt: de kaart vult het scherm.
+    // Zo schudt er niks als je de kaart verschuift of je locatie bijwerkt.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const PageHeading(
+                kicker: 'YOU ARE HERE',
+                title: 'GROUND MAP',
+                titleSize: 34,
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (name, icon) in _filters)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Tap(
+                          // Nog een keer tikken = filter uit (alles zien)
+                          onTap: () => setState(
+                            () => _filter = _filter == name ? '' : name,
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            DqIcon(
-                              icon,
-                              size: 14,
-                              color: _filter == name ? DQ.dark : DQ.muted,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              t(name),
-                              style: inter(
-                                8,
-                                weight: FontWeight.w800,
-                                color: _filter == name ? DQ.dark : DQ.muted,
+                          child: Container(
+                            height: 34,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: _filter == name
+                                  ? DQ.paper
+                                  : const Color(0xFF121212),
+                              border: Border.all(
+                                color: _filter == name ? DQ.paper : DQ.line2,
                               ),
                             ),
-                          ],
+                            child: Row(
+                              children: [
+                                DqIcon(
+                                  icon,
+                                  size: 14,
+                                  color: _filter == name ? DQ.dark : DQ.muted,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  t(name),
+                                  style: inter(
+                                    8,
+                                    weight: FontWeight.w800,
+                                    color: _filter == name ? DQ.dark : DQ.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // De kaart vult het hele vak (je schuift hem heen en weer)
+              final venster = box.biggest;
+              var kaart = Size(
+                venster.height * festivalMapWidth / festivalMapHeight,
+                venster.height,
+              );
+              if (kaart.width < venster.width) {
+                kaart = Size(
+                  venster.width,
+                  venster.width * festivalMapHeight / festivalMapWidth,
+                );
+              }
+              _venster = venster;
+              _kaart = kaart;
+              if (!_beginGezet) {
+                _beginGezet = true;
+                // Bij openen: midden van de kaart in beeld
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _centreerOp(
+                    const Offset(festivalMapWidth / 2, festivalMapHeight / 2),
+                    zoom: 1,
+                  ),
+                );
+              }
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipRect(
+                      child: InteractiveViewer(
+                        transformationController: _kaartZoom,
+                        constrained: false,
+                        minScale: 1,
+                        maxScale: 4,
+                        child: SizedBox(
+                          width: kaart.width,
+                          height: kaart.height,
+                          child: FestivalKaart(
+                            filter: _filter,
+                            selected: _selected,
+                            onSelect: (stage) =>
+                                setState(() => _selected = stage),
+                            userMapPoint: _userMapPoint,
+                            route: _huidigeRoute,
+                          ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          _locationControls(),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, box) {
-              _kaartBreedte = box.maxWidth;
-              return ClipRect(
-                child: InteractiveViewer(
-                  transformationController: _kaartZoom,
-                  minScale: 1,
-                  maxScale: 4,
-                  child: FestivalKaart(
-                    filter: _filter,
-                    selected: _selected,
-                    onSelect: (stage) => setState(() => _selected = stage),
-                    userMapPoint: _userMapPoint,
-                    route: _huidigeRoute,
+                  // Locatieknop en meldingen liggen óp de kaart
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    top: 10,
+                    child: _locationControls(),
                   ),
-                ),
+                  // Bestemming + GO onderin, boven de SOS-knop
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 72,
+                    child: _MapSheet(
+                      selected: _selected,
+                      routeAan: _routeAan,
+                      route: _huidigeRoute,
+                      heeftLocatie: _userMapPoint != null,
+                      onGo: _startRoute,
+                    ),
+                  ),
+                ],
               );
             },
           ),
-          _MapSheet(
-            selected: _selected,
-            routeAan: _routeAan,
-            route: _huidigeRoute,
-            heeftLocatie: _userMapPoint != null,
-            onGo: _startRoute,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -875,9 +939,8 @@ class _MapSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 105),
     color: DQ.paper,
-    padding: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(10),
     child: IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -899,7 +962,12 @@ class _MapSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(selected, style: bc(25, color: DQ.dark)),
+                Text(
+                  selected,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: bc(22, color: DQ.dark),
+                ),
                 const SizedBox(height: 2),
                 Row(
                   children: [
@@ -919,8 +987,8 @@ class _MapSheet extends StatelessWidget {
             child: Tap(
               onTap: onGo,
               child: Container(
-                width: 58,
-                height: 58,
+                width: 54,
+                height: 54,
                 color: routeAan ? DQ.dark : DQ.red,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

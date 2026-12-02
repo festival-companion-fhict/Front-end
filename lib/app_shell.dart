@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data/account.dart';
 import 'data/festival_data.dart';
@@ -84,12 +83,25 @@ class _AppShellState extends State<AppShell> {
   });
 
   /// SOS-knop klein maken als je naar beneden scrolt, weer groot als je omhoog scrolt.
-  bool _opScroll(UserScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
-    var klein = _sosKlein;
-    if (n.direction == ScrollDirection.reverse) klein = true;
-    if (n.direction == ScrollDirection.forward) klein = false;
-    if (klein != _sosKlein) setState(() => _sosKlein = klein);
+  /// Pas na 40 pixels in één richting, en niet bij het "verend" stuiteren
+  /// aan het eind van een pagina, anders gaat de knop heen en weer springen.
+  double _scrollSom = 0;
+
+  bool _opScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    if (n is! ScrollUpdateNotification || n.dragDetails == null) return false;
+    final m = n.metrics;
+    if (m.pixels <= m.minScrollExtent) {
+      _scrollSom = 0;
+      if (_sosKlein) setState(() => _sosKlein = false);
+      return false;
+    }
+    if (m.pixels >= m.maxScrollExtent) return false; // stuiteren onderaan
+    final stap = n.scrollDelta ?? 0;
+    if (stap.sign != _scrollSom.sign) _scrollSom = 0; // andere richting
+    _scrollSom += stap;
+    if (_scrollSom > 40 && !_sosKlein) setState(() => _sosKlein = true);
+    if (_scrollSom < -40 && _sosKlein) setState(() => _sosKlein = false);
     return false;
   }
 
@@ -103,7 +115,7 @@ class _AppShellState extends State<AppShell> {
   DqPage get _navPage =>
       _page == DqPage.ticket || _page == DqPage.artist ? DqPage.lineup : _page;
 
-  Widget _content() => NotificationListener<UserScrollNotification>(
+  Widget _content() => NotificationListener<ScrollNotification>(
     onNotification: _opScroll,
     child: switch (_page) {
       DqPage.home => HomeScreen(go: _go),

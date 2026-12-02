@@ -73,9 +73,18 @@ class StartScreen extends StatelessWidget {
                   style: inter(8, color: DQ.lime, spacing: 1.8),
                 ),
                 const SizedBox(height: 9),
-                Text('YOUR LIVE', style: title),
-                OutlineText('FESTIVAL', style: title.copyWith(shadows: [])),
-                Text('COMPANION', style: title),
+                // FittedBox: past een woord niet, dan wordt het iets kleiner
+                // (in plaats van COMPANIO / N op twee regels)
+                for (final regel in [
+                  Text('YOUR LIVE', style: title, maxLines: 1, softWrap: false),
+                  OutlineText('FESTIVAL', style: title.copyWith(shadows: [])),
+                  Text('COMPANION', style: title, maxLines: 1, softWrap: false),
+                ])
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: regel,
+                  ),
                 const SizedBox(height: 16),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 390),
