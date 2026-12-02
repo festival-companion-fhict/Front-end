@@ -78,7 +78,7 @@ class ProfileDrawer extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'NANCO\nHABRAKEN',
+                            'LOREM\nIPSUM',
                             style: bc(42, italic: true, height: 0.85),
                           ),
                           const SizedBox(height: 24),
@@ -262,7 +262,7 @@ class _Profielfoto extends StatelessWidget {
               color: DQ.lime,
               alignment: Alignment.center,
               child: foto == null
-                  ? Text('NH', style: bc(25, color: DQ.dark))
+                  ? Text('LI', style: bc(25, color: DQ.dark))
                   : Image.memory(
                       foto,
                       width: 77,

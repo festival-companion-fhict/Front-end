@@ -230,7 +230,7 @@ class _Poster extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  'NANCO HABRAKEN',
+                                  'LOREM IPSUM',
                                   style: bc(23, color: DQ.dark),
                                 ),
                                 const Text(
