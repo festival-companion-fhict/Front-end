@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
 
@@ -122,7 +123,7 @@ class _ScreenInfoPodiaState extends State<ScreenInfoPodia> {
                         alignment: Alignment.center,
                         color: DQ.red,
                         child: Text(
-                          'OPNIEUW PROBEREN',
+                          t('OPNIEUW PROBEREN'),
                           style: inter(9, color: Colors.white),
                         ),
                       ),

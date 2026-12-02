@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../data/festival_data.dart';
+import '../data/festivaltijd.dart';
 import '../data/looproute.dart';
 import '../data/squad_data.dart';
+import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import 'common.dart';
 
@@ -480,15 +482,36 @@ Offset? vriendOpKaart(CrewMember lid) {
 // ─────────────────────────────────────────────────────────────
 
 void toonStageInfo(BuildContext context, KaartStage s, {String? lopen}) {
+  // Wie speelt er nu en daarna op deze stage? Uit de echte line-up.
+  // (Is de line-up er niet, dan de vaste tekst uit kaartStages.)
+  final vandaag = lineup
+      .where((a) => a.kaartNaam == s.naam && a.dag == FestivalTijd.vandaag)
+      .toList();
+  final live = vandaag.where(FestivalTijd.isLive).firstOrNull;
+  final straks = vandaag
+      .where((a) => FestivalTijd.status(a) == ActStatus.straks)
+      .firstOrNull;
+  final heeftLineup = lineup.isNotEmpty;
   _toonInfo(
     context,
     kleur: s.kleur,
-    kicker: 'STAGE',
+    kicker: t('STAGE'),
     titel: s.naam,
-    blokken: [('NU LIVE', s.nu), ('DAARNA', s.straks)],
+    blokken: [
+      (
+        t('LIVE NU'),
+        heeftLineup ? (live?.artist ?? '–') : s.nu,
+      ),
+      (
+        t('DAARNA'),
+        heeftLineup
+            ? (straks == null ? '–' : '${straks.artist} · ${straks.time}')
+            : s.straks,
+      ),
+    ],
     regels: [
-      ('Menigde', 'DRUKTE', s.drukte),
-      ('Navigatie', 'LOPEN', lopen ?? s.lopen),
+      ('Menigde', t('DRUKTE'), t(s.drukte)),
+      ('Navigatie', t('LOPEN'), lopen ?? s.lopen),
     ],
   );
 }
@@ -617,7 +640,7 @@ void _toonInfo(
                     color: kleur,
                     alignment: Alignment.center,
                     child: Text(
-                      'SLUITEN',
+                      t('SLUITEN'),
                       style: inter(
                         10,
                         color: kleur.computeLuminance() > 0.4

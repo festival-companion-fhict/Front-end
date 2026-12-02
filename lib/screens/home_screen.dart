@@ -511,6 +511,8 @@ class _UpNext extends StatelessWidget {
                     act == null
                         ? t('HIERNA')
                         : '${t('HIERNA')} · ${act.kaartNaam} · ${act.time}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: inter(7, color: DQ.acid, spacing: 1.1),
                   ),
                   const SizedBox(height: 5),

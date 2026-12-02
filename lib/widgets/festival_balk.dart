@@ -212,7 +212,10 @@ Future<void> toonAccount(
                         style: fbTekst(12, color: FB.grijs),
                       ),
                       Text(
-                        Account.email,
+                        // Je naam; heb je (nog) geen naam ingevuld, dan je e-mail
+                        Account.voornaam.isEmpty
+                            ? Account.email
+                            : '${Account.voornaam} ${[Account.tussenvoegsel, Account.achternaam].where((d) => d.isNotEmpty).join(' ')}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: fbTekst(16, dik: true),

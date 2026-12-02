@@ -381,15 +381,19 @@ class SosButton extends StatelessWidget {
           BoxShadow(color: Color(0xAA000000), offset: Offset(5, 5)),
         ],
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const DqIcon('Alert', size: 20, color: Colors.white),
-          if (!klein) ...[
-            const SizedBox(width: 8),
-            Text('SOS', style: bc(24, color: Colors.white)),
+      // FittedBox: tijdens het groter/kleiner worden past alles altijd
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const DqIcon('Alert', size: 20, color: Colors.white),
+            if (!klein) ...[
+              const SizedBox(width: 8),
+              Text('SOS', style: bc(24, color: Colors.white)),
+            ],
           ],
-        ],
+        ),
       ),
     ),
   );

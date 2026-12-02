@@ -297,6 +297,13 @@ const _engels = <String, String>{
   'Zodra het zover is vind je hier de line-up, de kaart en je crew.':
       "As soon as it's ready, you'll find the line-up, the map and your crew here.",
   'VRIENDEN': 'FRIENDS',
+  // Stage-info op de kaart
+  'DAARNA': 'AFTER THAT',
+  'LOPEN': 'WALK',
+  'SLUITEN': 'CLOSE',
+  'RUSTIG': 'QUIET',
+  'GEMIDDELD': 'MODERATE',
+  'DRUK': 'BUSY',
   // Looproute
   'MIN LOPEN': 'MIN WALK',
   'WACHTEN OP JE LOCATIE...': 'WAITING FOR YOUR LOCATION...',
