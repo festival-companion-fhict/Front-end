@@ -1,14 +1,21 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
+import '../data/map_coordinates.dart';
+import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/festival_kaart.dart';
 
 double _deg(double d) => d * math.pi / 180;
+
+enum _LocationSettingsTarget { device, app }
 
 /// Met welke categorie de kaart opent (bijv. 'DRUKTE' vanaf HOME).
 String kaartStartFilter = '';
@@ -32,6 +39,12 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   String _filter = 'STAGES';
   String _selected = 'RED STAGE';
+  StreamSubscription<Position>? _locationSubscription;
+  Offset? _userMapPoint;
+  double? _locationAccuracy;
+  String? _locationMessage;
+  _LocationSettingsTarget? _locationSettingsTarget;
+  bool _requestingLocation = false;
 
   // Hoe ver de kaart is ingezoomd als je het scherm opent.
   final _kaartZoom = TransformationController(
@@ -41,8 +54,271 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   void dispose() {
+    unawaited(_locationSubscription?.cancel());
     _kaartZoom.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleLocationTracking() async {
+    if (_requestingLocation) return;
+
+    final subscription = _locationSubscription;
+    if (subscription != null) {
+      _locationSubscription = null;
+      await subscription.cancel();
+      if (!mounted) return;
+      setState(() {
+        _userMapPoint = null;
+        _locationAccuracy = null;
+        _locationMessage = 'Locatie volgen gestopt.';
+        _locationSettingsTarget = null;
+      });
+      return;
+    }
+
+    await _startLocationTracking();
+  }
+
+  Future<void> _startLocationTracking() async {
+    setState(() {
+      _requestingLocation = true;
+      _locationMessage = 'Je locatie wordt opgehaald…';
+      _locationSettingsTarget = null;
+      _userMapPoint = null;
+      _locationAccuracy = null;
+    });
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!mounted) return;
+      if (!serviceEnabled) {
+        setState(() {
+          _locationMessage =
+              'Locatieservices staan uit. Schakel locatie in op je apparaat.';
+          _locationSettingsTarget = _LocationSettingsTarget.device;
+        });
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (!mounted) return;
+
+      if (permission == LocationPermission.denied) {
+        setState(() {
+          _locationMessage =
+              'Locatietoestemming geweigerd. Sta locatie toe om je positie op de kaart te zien.';
+        });
+        return;
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        setState(() {
+          _locationMessage =
+              'Locatietoestemming permanent geweigerd. Schakel toegang in via Instellingen.';
+          _locationSettingsTarget = _LocationSettingsTarget.app;
+        });
+        return;
+      }
+
+      if (permission == LocationPermission.unableToDetermine) {
+        setState(() {
+          _locationMessage =
+              'Locatietoestemming kan niet worden vastgesteld. Controleer de app-instellingen.';
+          _locationSettingsTarget = _LocationSettingsTarget.app;
+        });
+        return;
+      }
+
+      await _locationSubscription?.cancel();
+      if (!mounted) return;
+      _locationSubscription =
+          Geolocator.getPositionStream(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 5,
+            ),
+          ).listen(
+            (position) {
+              final point = latLonNaarKaart(
+                position.latitude,
+                position.longitude,
+              );
+              if (!mounted) return;
+              setState(() {
+                _userMapPoint = point;
+                _locationAccuracy = position.accuracy;
+                _locationMessage = point == null
+                    ? 'Je bent buiten het in kaart gebrachte terrein.'
+                    : null;
+                _locationSettingsTarget = null;
+              });
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              debugPrint('Location stream failed: $error\n$stackTrace');
+              final failedSubscription = _locationSubscription;
+              _locationSubscription = null;
+              unawaited(failedSubscription?.cancel());
+              if (!mounted) return;
+              setState(() {
+                _userMapPoint = null;
+                _locationAccuracy = null;
+                _locationMessage = 'Locatie kon niet worden opgehaald.';
+                _locationSettingsTarget = null;
+              });
+            },
+          );
+      if (_userMapPoint == null && mounted) {
+        setState(() => _locationMessage = 'Wachten op GPS-signaal…');
+      }
+    } on PlatformException catch (error, stackTrace) {
+      debugPrint('Location setup failed: $error\n$stackTrace');
+      if (mounted) {
+        setState(() {
+          _locationMessage = 'Locatie kon niet worden opgehaald.';
+          _locationSettingsTarget = null;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _requestingLocation = false);
+    }
+  }
+
+  Future<void> _openLocationSettings() async {
+    final target = _locationSettingsTarget;
+    if (target == null) return;
+
+    try {
+      final opened = target == _LocationSettingsTarget.device
+          ? await Geolocator.openLocationSettings()
+          : await Geolocator.openAppSettings();
+      if (!opened && mounted) {
+        setState(() {
+          _locationMessage = 'Instellingen konden niet worden geopend.';
+          _locationSettingsTarget = null;
+        });
+      }
+    } on PlatformException catch (error, stackTrace) {
+      debugPrint('Could not open location settings: $error\n$stackTrace');
+      if (mounted) {
+        setState(() {
+          _locationMessage = 'Instellingen konden niet worden geopend.';
+          _locationSettingsTarget = null;
+        });
+      }
+    }
+  }
+
+  Widget _locationControls() {
+    final tracking = _locationSubscription != null;
+    final statusMessage =
+        _locationMessage ??
+        (_userMapPoint == null ? null : 'Je locatie wordt live bijgewerkt.');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Tap(
+          onTap: _requestingLocation ? null : _toggleLocationTracking,
+          child: Container(
+            height: 42,
+            decoration: BoxDecoration(
+              color: tracking ? DQ.red : DQ.dark,
+              border: Border.all(color: tracking ? DQ.red : DQ.line2),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (_requestingLocation)
+                  const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: DQ.paper,
+                    ),
+                  )
+                else
+                  Icon(
+                    tracking ? Icons.location_off : Icons.my_location,
+                    size: 16,
+                    color: DQ.paper,
+                  ),
+                const SizedBox(width: 8),
+                Text(
+                  t(
+                    _requestingLocation
+                        ? 'LOCATIE OPHALEN...'
+                        : tracking
+                        ? 'STOP LOCATIEVOLGEN'
+                        : 'VOLG MIJN LOCATIE',
+                  ),
+                  style: inter(9, weight: FontWeight.w800, color: DQ.paper),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (statusMessage != null) ...[
+          const SizedBox(height: 7),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            color: DQ.dark,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      _locationSettingsTarget == null
+                          ? Icons.my_location
+                          : Icons.info_outline,
+                      size: 14,
+                      color: _locationSettingsTarget == null
+                          ? DQ.lime
+                          : DQ.yellow,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        t(statusMessage),
+                        style: inter(9, color: DQ.paper),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_locationAccuracy != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '${t('Nauwkeurigheid')} ±${_locationAccuracy!.round()} m',
+                    style: inter(8, color: DQ.muted),
+                  ),
+                ],
+                if (_locationSettingsTarget != null)
+                  TextButton(
+                    onPressed: _openLocationSettings,
+                    style: TextButton.styleFrom(
+                      foregroundColor: DQ.red,
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerLeft,
+                    ),
+                    child: Text(
+                      t(
+                        _locationSettingsTarget == _LocationSettingsTarget.app
+                            ? 'APP-INSTELLINGEN OPENEN'
+                            : 'LOCATIE-INSTELLINGEN OPENEN',
+                      ),
+                      style: inter(8, weight: FontWeight.w800, color: DQ.red),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   static const _filters = [
@@ -111,6 +387,8 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
           const SizedBox(height: 10),
+          _locationControls(),
+          const SizedBox(height: 10),
           ClipRect(
             child: InteractiveViewer(
               transformationController: _kaartZoom,
@@ -120,6 +398,7 @@ class _MapScreenState extends State<MapScreen> {
                 filter: _filter,
                 selected: _selected,
                 onSelect: (stage) => setState(() => _selected = stage),
+                userMapPoint: _userMapPoint,
               ),
             ),
           ),
