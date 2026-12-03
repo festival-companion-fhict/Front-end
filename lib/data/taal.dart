@@ -91,6 +91,12 @@ const _engels = <String, String>{
 
   // SCHEMA
   'MIJN SCHEMA': 'MY LINE-UP',
+  'FAVORIETEN': 'FAVOURITES',
+  'Belangrijke updates': 'Important updates',
+  'Belangrijke updates van het festival, zoals drukte en veiligheid.':
+      'Important festival updates, such as crowds and safety.',
+  'Nog geen favorieten. Tik op het hartje bij een act om hem aan je FAVORIETEN toe te voegen.':
+      'No favourites yet. Tap the heart next to an act to add it to your FAVOURITES.',
   'JUNI': 'JUNE',
   'STAGE': 'STAGE',
   'GENRE': 'GENRE',

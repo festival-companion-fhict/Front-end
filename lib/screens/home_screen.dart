@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
 import '../data/festival_data.dart';
@@ -176,8 +175,6 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Tap(onTap: () => go(DqPage.news), child: const _StageAlert()),
                 ],
               ),
             ),
@@ -195,34 +192,40 @@ class _Presence extends StatelessWidget {
   final Go go;
 
   @override
-  Widget build(BuildContext context) => Tap(
-    onTap: () => go(DqPage.map),
-    child: Container(
-      height: 42,
-      color: DQ.acid,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Row(
-        children: [
-          const DqIcon('Target', size: 16, color: _ink2),
-          const SizedBox(width: 10),
-          Text(
-            t('JE BENT NU BIJ'),
-            style: inter(7, color: _ink2, spacing: 1.2),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              jouwStage(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: bc(18, color: _ink2, height: 1),
+  Widget build(BuildContext context) {
+    // De balk heeft de kleur van de stage waar je bent
+    final stage = jouwStage();
+    final kleur = stageKleur(stage);
+    final tekst = kleur.computeLuminance() > 0.4 ? _ink2 : Colors.white;
+    return Tap(
+      onTap: () => go(DqPage.map),
+      child: Container(
+        height: 42,
+        color: kleur,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          children: [
+            DqIcon('Target', size: 16, color: tekst),
+            const SizedBox(width: 10),
+            Text(
+              t('JE BENT NU BIJ'),
+              style: inter(7, color: tekst, spacing: 1.2),
             ),
-          ),
-          const DqIcon('Kaart', size: 15, color: _ink2),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                stage,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: bc(18, color: tekst, height: 1),
+              ),
+            ),
+            DqIcon('Kaart', size: 15, color: tekst),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Tip over oordoppen (als je op de GELUID-kaart tikt).
@@ -562,11 +565,15 @@ class _UpNext extends StatelessWidget {
                       style: inter(7, color: DQ.acid, spacing: 1.1),
                     ),
                     const SizedBox(height: 5),
-                    Text(
-                      act?.artist ?? '–',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: bc(21, color: Colors.white),
+                    // Hele naam altijd op één regel (kleiner als het moet)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        act?.artist ?? '–',
+                        maxLines: 1,
+                        style: bc(21, color: Colors.white),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -669,58 +676,6 @@ class _Nearby extends StatelessWidget {
           ),
         ],
       ),
-    ),
-  );
-}
-
-class _StageAlert extends StatelessWidget {
-  const _StageAlert();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 82),
-    padding: const EdgeInsets.all(11),
-    decoration: BoxDecoration(
-      color: const Color(0xFF211623),
-      borderRadius: BorderRadius.zero,
-      border: Border.all(color: const Color(0xFF45354A)),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const DqIcon('Alert', size: 14, color: DQ.orange),
-                  const SizedBox(width: 5),
-                  Text(
-                    'LIVE UPDATE · 18:38',
-                    style: inter(7, color: DQ.orange, spacing: 1),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(t('UITGANG LINKS TIJDELIJK DRUK'), style: bc(16)),
-              const SizedBox(height: 2),
-              Text(
-                t(
-                  'Gebruik na de show bij voorkeur de uitgang aan de rechterkant.',
-                ),
-                style: inter(
-                  7,
-                  weight: FontWeight.w500,
-                  color: const Color(0xFF8F8795),
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        const DqIcon(LucideIcons.chevronRight, size: 16),
-      ],
     ),
   );
 }

@@ -139,7 +139,7 @@ class _LineupScreenState extends State<LineupScreen> {
                     }),
                     const SizedBox(width: 7),
                     _modusKnop(
-                      '${t('MIJN SCHEMA')} · ${Instellingen.bewaard.length}',
+                      '${t('FAVORIETEN')} · ${Instellingen.bewaard.length}',
                       _mijnSchema,
                       () => setState(() => _mijnSchema = true),
                       hartje: true,
@@ -216,7 +216,7 @@ class _LineupScreenState extends State<LineupScreen> {
                 child: Text(
                   _mijnSchema && Instellingen.bewaard.isEmpty
                       ? t(
-                          'Nog niets bewaard. Tik op het hartje bij een act om hem aan MIJN SCHEMA toe te voegen.',
+                          'Nog geen favorieten. Tik op het hartje bij een act om hem aan je FAVORIETEN toe te voegen.',
                         )
                       : t(
                           'Geen acts gevonden. Kies een andere dag, stage of genre.',
@@ -329,16 +329,26 @@ class _LineupScreenState extends State<LineupScreen> {
           height: 44,
           decoration: BoxDecoration(
             color: gekozen ? DQ.red : Colors.transparent,
-            border: Border.all(color: gekozen ? DQ.red : DQ.line2),
+            // Favorieten springt eruit: ook niet gekozen een rode rand
+            border: Border.all(
+              color: gekozen || hartje ? DQ.red : DQ.line2,
+              width: hartje && !gekozen ? 1.5 : 1,
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (hartje) ...[
-                DqIcon('Vol_hart', size: 14, color: gekozen ? kleur : DQ.red),
-                const SizedBox(width: 6),
+                DqIcon('Vol_hart', size: 16, color: gekozen ? kleur : DQ.red),
+                const SizedBox(width: 7),
               ],
-              Text(t(tekst), style: inter(9, color: kleur)),
+              Text(
+                t(tekst),
+                style: inter(
+                  9,
+                  color: hartje && !gekozen ? Colors.white : kleur,
+                ),
+              ),
             ],
           ),
         ),
@@ -637,14 +647,19 @@ class _ActRow extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(height: 3),
-                                Text(
-                                  act.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: bc(
-                                    21,
-                                    height: 0.95,
-                                    color: Colors.white,
+                                // Hele naam altijd op één regel
+                                // (kleiner als hij niet past)
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    act.artist,
+                                    maxLines: 1,
+                                    style: bc(
+                                      21,
+                                      height: 0.95,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ],

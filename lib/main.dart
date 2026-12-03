@@ -5,6 +5,7 @@ import 'app_shell.dart';
 import 'data/account.dart';
 import 'data/instellingen.dart';
 import 'data/live_locatie.dart';
+import 'data/pushmeldingen.dart';
 import 'data/profielfoto.dart';
 import 'data/squad_data.dart';
 import 'data/taal.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const DefqonApp());
+  Pushmeldingen.start(); // belangrijke updates als melding op je telefoon
 }
 
 class DefqonApp extends StatelessWidget {
