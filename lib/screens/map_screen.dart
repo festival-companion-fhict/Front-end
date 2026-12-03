@@ -7,14 +7,13 @@ import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
-import '../data/festival_data.dart';
 import '../data/festival_locations.dart';
-import '../data/festivaltijd.dart';
 import '../data/looproute.dart';
 import '../data/map_coordinates.dart';
 import '../data/squad_data.dart';
 import '../data/stage_status.dart';
 import '../data/taal.dart';
+import '../data/zoekwoorden.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/festival_kaart.dart';
@@ -30,7 +29,6 @@ class _MapSearchResult {
     required this.position,
     this.stage,
     this.point,
-    this.artiest = false,
   });
 
   final String title;
@@ -38,11 +36,10 @@ class _MapSearchResult {
   final Offset position;
   final KaartStage? stage;
   final KaartPunt? point;
-  final bool artiest; // een artiest uit de line-up (gaat naar zijn stage)
 
   /// Kleur en pictogram van het vakje in de zoeklijst.
   (Color, String) get stijl {
-    if (stage case final s?) return (s.kleur, artiest ? 'Hart' : 'Stages');
+    if (stage case final s?) return (s.kleur, 'Stages');
     final p = puntStijl[point!.soort] ?? puntStijl['SERVICE']!;
     return (p.$1, p.$2);
   }
@@ -232,40 +229,21 @@ class _MapScreenState extends State<MapScreen> {
   ];
 
   /// Wat er in de lijst komt: passend bij de zoektekst én de categorie.
-  /// Typ je een naam uit de line-up, dan zie je ook die artiest.
+  /// Ook op soort eten zoeken werkt: 'hamburger' vindt de burgertruck
+  /// (zie zoekwoorden.dart).
   List<_MapSearchResult> get _zoekResultaten {
-    final zoek = _zoekTekst.text.trim().toLowerCase();
-    final artiesten = <_MapSearchResult>[
-      if (zoek.isNotEmpty)
-        for (final act in lineup.where(
-          (a) =>
-              a.dag == FestivalTijd.vandaag &&
-              a.artist.toLowerCase().contains(zoek),
-        ))
-          if (kaartStages.where((s) => s.naam == act.kaartNaam).firstOrNull
-              case final stage?)
-            _MapSearchResult(
-              title: act.artist,
-              subtitle: '${act.kaartNaam} · ${act.time}',
-              position: stage.vak.center,
-              stage: stage,
-              artiest: true,
-            ),
-    ];
+    final zoek = _zoekTekst.text;
     bool pastBijCategorie(_MapSearchResult r) => switch (_zoekCategorie) {
       '' => true,
       'STAGE' => r.stage != null,
       final soort => r.point?.soort == soort,
     };
-    bool pastBijZoek(_MapSearchResult r) =>
-        zoek.isEmpty ||
-        r.title.toLowerCase().contains(zoek) ||
-        r.subtitle.toLowerCase().contains(zoek) ||
-        (r.point?.info.toLowerCase().contains(zoek) ?? false);
-    return [
-      ..._zoekbarePlekken.where(pastBijZoek),
-      ...artiesten,
-    ].where(pastBijCategorie).toList();
+    bool pastBijZoek(_MapSearchResult r) => pastBijZoekwoord(
+      zoek,
+      '${r.title} ${r.point?.info ?? ''}',
+      r.point?.soort ?? 'STAGE',
+    );
+    return _zoekbarePlekken.where(pastBijZoek).where(pastBijCategorie).toList();
   }
 
   /// Looptijd vanaf jouw locatie (alleen als je locatie aan staat).
@@ -822,7 +800,7 @@ class _MapScreenState extends State<MapScreen> {
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
-                          hintText: t('Zoek stage, artiest, eten…'),
+                          hintText: t('Zoek stage, eten, drinken…'),
                           hintStyle: inter(
                             11,
                             weight: FontWeight.w500,
@@ -988,10 +966,13 @@ class _MapScreenState extends State<MapScreen> {
                                     height: 1.1,
                                   ),
                                 ),
-                                // Bij een artiest: op welke stage en hoe laat
-                                if (r.artiest)
+                                // Wat er is, bijv. 'Foodtruck met Aziatisch eten.'
+                                if (r.point?.info case final info?
+                                    when info.isNotEmpty)
                                   Text(
-                                    r.subtitle,
+                                    info,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: inter(7, color: DQ.muted),
                                   ),
                               ],
