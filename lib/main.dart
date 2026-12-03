@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'app_shell.dart';
 import 'data/account.dart';
 import 'data/instellingen.dart';
+import 'data/live_locatie.dart';
 import 'data/profielfoto.dart';
 import 'data/squad_data.dart';
 import 'data/taal.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   await Profielfoto.laad(); // bewaarde profielfoto ophalen
   await Squad.laad(); // zat je al in een squad?
   Weer.start(); // het weer ophalen (en elke 15 min opnieuw)
+  LiveLocatie.herstel(); // locatie weer aan als die de vorige keer aan stond
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const DefqonApp());

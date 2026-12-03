@@ -102,6 +102,7 @@ const _engels = <String, String>{
   'Zoek artiest, stage of genre…': 'Search artist, stage or genre…',
   'Zoek een plek op de kaart…': 'Search for a place on the map…',
   'WISSEN': 'CLEAR',
+  'ZOEKEN': 'SEARCH',
   'Zoek stage, eten, drinken…': 'Search stage, food, drinks…',
   'CATEGORIE': 'CATEGORY',
   'ETEN': 'FOOD',

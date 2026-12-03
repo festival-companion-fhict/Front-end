@@ -4,6 +4,7 @@ import '../data/festival_data.dart';
 import '../data/festivaltijd.dart';
 import '../data/festival_locations.dart';
 import '../data/map_coordinates.dart';
+import '../data/profielfoto.dart';
 import '../data/looproute.dart';
 import '../data/squad_data.dart';
 import '../data/taal.dart';
@@ -243,7 +244,15 @@ class FestivalKaart extends StatelessWidget {
     this.onRoute,
     this.punten = const [],
     this.demoLocations = const {},
+    this.zoom = 1,
   });
+
+  /// Hoe ver de kaart is ingezoomd. Icoontjes, labels en vrienden worden
+  /// daarmee teruggeschaald, zodat ze op het scherm altijd even groot zijn.
+  final double zoom;
+
+  /// [schermPx] pixels op het scherm, omgerekend naar pixels van de kaart.
+  double _px(double schermPx) => schermPx / zoom;
 
   final LoopRoute? route; // looproute over de paden (of null)
   /// ROUTE-knop in het info-scherm: naam en plek van het doel.
@@ -315,17 +324,17 @@ class FestivalKaart extends StatelessWidget {
                 for (final s in kaartStages)
                   Positioned(
                     left: s.vak.left * sx,
-                    top: s.vak.top * sy - 6,
+                    top: s.vak.top * sy - _px(12),
                     child: IgnorePointer(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        padding: EdgeInsets.symmetric(horizontal: _px(3)),
                         color: _drukteKleur(s.drukte),
-                        // Klein, want de kaart is klein (zoom in om te lezen)
+                        // Altijd even groot op het scherm, ook ingezoomd
                         child: Text(
                           t(s.drukte),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Bebas',
-                            fontSize: 6,
+                            fontSize: _px(9),
                             height: 1.2,
                             color: DQ.dark,
                           ),
@@ -337,8 +346,8 @@ class FestivalKaart extends StatelessWidget {
               // Eten, water, wc, EHBO
               for (final p in punten.where(_zichtbaar))
                 Positioned(
-                  left: p.plek.dx * sx - 6,
-                  top: p.plek.dy * sy - 6,
+                  left: p.plek.dx * sx - _px(10),
+                  top: p.plek.dy * sy - _px(10),
                   child: Opacity(
                     opacity: 1,
                     child: Tap(
@@ -349,15 +358,15 @@ class FestivalKaart extends StatelessWidget {
                         onRoute: onRoute,
                       ),
                       child: Container(
-                        width: 12,
-                        height: 12,
+                        width: _px(20),
+                        height: _px(20),
                         decoration: BoxDecoration(
                           color: puntStijl[p.soort]!.$1,
-                          border: Border.all(color: DQ.dark, width: 0.8),
+                          border: Border.all(color: DQ.dark, width: _px(1)),
                         ),
                         child: Picto(
                           puntStijl[p.soort]!.$2,
-                          size: 8,
+                          size: _px(12),
                           color: DQ.dark,
                         ),
                       ),
@@ -382,10 +391,9 @@ class FestivalKaart extends StatelessWidget {
                               case final plek?)
                             // Een beetje uit elkaar, zodat ze niet overlappen
                             _crew(
-                              (plek.dx + (i % 3 - 1) * 14) * sx,
-                              (plek.dy + 12) * sy,
-                              lid.initials,
-                              lid.color,
+                              plek.dx * sx + (i % 3 - 1) * _px(30),
+                              plek.dy * sy + _px(18),
+                              lid,
                               name: lid.name,
                               location:
                                   demoLocations[lid.demoId]?.titel ??
@@ -401,24 +409,24 @@ class FestivalKaart extends StatelessWidget {
 
               if (userMapPoint case final point?)
                 Positioned(
-                  left: point.dx * sx - 7,
-                  top: point.dy * sy - 7,
+                  left: point.dx * sx - _px(9),
+                  top: point.dy * sy - _px(9),
                   child: Container(
                     key: const ValueKey('user-location-marker'),
-                    width: 14,
-                    height: 14,
+                    width: _px(18),
+                    height: _px(18),
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(
                       color: Color(0x55FF2134),
                       shape: BoxShape.circle,
                     ),
                     child: Container(
-                      width: 7,
-                      height: 7,
+                      width: _px(10),
+                      height: _px(10),
                       decoration: BoxDecoration(
                         color: DQ.red,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
+                        border: Border.all(color: Colors.white, width: _px(2)),
                       ),
                     ),
                   ),
@@ -454,30 +462,41 @@ class FestivalKaart extends StatelessWidget {
     return '${r.afstandTekst} · ${r.minuten} MIN';
   }
 
+  /// Een vriend op de kaart: zijn profielfoto met zijn kleur als rand.
+  /// Geen internet? Dan zijn letters.
   Widget _crew(
     double x,
     double y,
-    String letters,
-    Color kleur, {
+    CrewMember lid, {
     required String name,
     required String location,
     Key? key,
   }) => Positioned(
-    left: x - 6,
-    top: y - 6,
+    left: x - _px(13),
+    top: y - _px(13),
     child: Tooltip(
       key: key,
       message: '$name · $location',
       child: Container(
-        width: 12,
-        height: 12,
+        width: _px(26),
+        height: _px(26),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: kleur,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 1),
+          color: lid.color,
+          border: Border.all(color: lid.color, width: _px(2)),
         ),
-        child: Text(letters, style: inter(4, color: DQ.dark)),
+        child: Image.network(
+          Profielfoto.katVoor(lid.name),
+          width: _px(22),
+          height: _px(22),
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => FittedBox(
+            child: Text(
+              lid.initials,
+              style: inter(9, color: lid.darkText ? DQ.dark : Colors.white),
+            ),
+          ),
+        ),
       ),
     ),
   );

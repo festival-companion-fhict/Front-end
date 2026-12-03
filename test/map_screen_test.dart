@@ -49,6 +49,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('ZOEKEN'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Friet');
     await tester.pumpAndSettle();
     expect(find.text('Foodtruck Friet'), findsOneWidget);

@@ -2,12 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
 import '../data/festival_locations.dart';
+import '../data/live_locatie.dart';
 import '../data/looproute.dart';
 import '../data/map_coordinates.dart';
 import '../data/squad_data.dart';
@@ -19,8 +18,6 @@ import '../widgets/common.dart';
 import '../widgets/festival_kaart.dart';
 
 double _deg(double d) => d * math.pi / 180;
-
-enum _LocationSettingsTarget { device, app }
 
 class _MapSearchResult {
   const _MapSearchResult({
@@ -73,12 +70,12 @@ class _MapScreenState extends State<MapScreen> {
   /// Welke categorieën aan staan. Elke knop zet zijn eigen categorie aan/uit.
   final Set<String> _filters = {...alleKaartFilters};
   String _selected = 'RED STAGE';
-  StreamSubscription<Position>? _locationSubscription;
-  Offset? _userMapPoint;
-  double? _locationAccuracy;
-  String? _locationMessage;
-  _LocationSettingsTarget? _locationSettingsTarget;
-  bool _requestingLocation = false;
+  // Je locatie komt uit LiveLocatie: die blijft aan als je de kaart verlaat.
+  Offset? get _userMapPoint => LiveLocatie.punt;
+  double? get _locationAccuracy => LiveLocatie.nauwkeurigheid;
+  String? get _locationMessage => LiveLocatie.melding;
+  LocatieInstelling? get _locationSettingsTarget => LiveLocatie.instelling;
+  bool get _requestingLocation => LiveLocatie.bezig;
   List<KaartPunt> _kaartPunten = const [];
   bool _locatiesLaden = true;
   String? _locatiesFout;
@@ -88,6 +85,15 @@ class _MapScreenState extends State<MapScreen> {
     Matrix4.diagonal3Values(2.0, 2.0, 1.0)
       ..setTranslationRaw(-180.0, -160.0, 0.0),
   );
+
+  /// Hoe ver je bent ingezoomd. De icoontjes op de kaart schalen hiermee
+  /// terug, zodat ze op het scherm altijd even groot blijven.
+  final _zoomStand = ValueNotifier<double>(2.0);
+
+  void _opZoom() {
+    final nieuw = _kaartZoom.value.getMaxScaleOnAxis();
+    if ((nieuw - _zoomStand.value).abs() > 0.02) _zoomStand.value = nieuw;
+  }
 
   // Looproute
   bool _routeAan = false;
@@ -102,6 +108,8 @@ class _MapScreenState extends State<MapScreen> {
     super.initState();
     Squad.versie.addListener(_onSquadChanged);
     Squad.liveLocaties.addListener(_onLiveLocationsChanged);
+    LiveLocatie.versie.addListener(_opLocatie);
+    _kaartZoom.addListener(_opZoom);
     unawaited(_laadLocaties());
     // Komt de gebruiker van een andere pagina (bijv. een artiest)?
     // Van de homepagina via 'drukte'? Dan alleen stages + drukte aan
@@ -173,6 +181,19 @@ class _MapScreenState extends State<MapScreen> {
     } else {
       Squad.stopDemoLocatiesVolgen();
     }
+  }
+
+  /// Je locatie is veranderd (of de locatieknop is gebruikt).
+  void _opLocatie() {
+    if (!mounted) return;
+    final punt = _userMapPoint;
+    // Eerste keer je locatie met de route aan: kaart naar jou toe
+    if (punt != null && _routeAan && !_gecentreerd) {
+      _gecentreerd = true;
+      _centreerOp(punt);
+    }
+    if (!LiveLocatie.aan) _routeAan = false;
+    setState(() {});
   }
 
   void _onLiveLocationsChanged() {
@@ -260,17 +281,46 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
+  // Zoeken staat achter het vergrootglas, zodat de kaart meer ruimte heeft.
+  bool _zoekModus = false;
+
+  /// Vergrootglas: zoekbalk tonen (in plaats van de filterknoppen).
+  void _beginZoeken() {
+    setState(() => _zoekModus = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _zoekFocus.requestFocus();
+      _openZoeken();
+    });
+  }
+
+  /// Kruisje: zoeken klaar, de filterknoppen komen terug.
+  void _stopZoeken() {
+    _zoekFocus.unfocus();
+    _zoekTekst.clear();
+    if (_zoekPaneel.isShowing) _zoekPaneel.hide();
+    setState(() {
+      _zoekCategorie = '';
+      _zoekModus = false;
+    });
+  }
+
   void _openZoeken() {
     if (!_zoekPaneel.isShowing) setState(_zoekPaneel.show);
   }
 
+  /// Ergens anders getikt: paneel dicht (zonder zoektekst: ook de balk weg).
   void _sluitZoeken() {
+    if (_zoekTekst.text.trim().isEmpty && _zoekCategorie.isEmpty) {
+      _stopZoeken();
+      return;
+    }
     _zoekFocus.unfocus();
     if (_zoekPaneel.isShowing) setState(_zoekPaneel.hide);
   }
 
   void _selecteerZoekresultaat(_MapSearchResult result) {
-    _sluitZoeken();
+    _stopZoeken();
     setState(() {
       _selected = result.stage?.naam ?? result.title;
       if (result.stage != null) {
@@ -307,7 +357,7 @@ class _MapScreenState extends State<MapScreen> {
       _gecentreerd = false;
       if (_doel case (_, final plek)) _centreerOp(plek);
     }
-    if (_locationSubscription == null) await _startLocationTracking();
+    if (!LiveLocatie.aan) await LiveLocatie.start();
   }
 
   /// ROUTE-knop in het info-scherm van een stage of punt.
@@ -402,171 +452,14 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     Squad.versie.removeListener(_onSquadChanged);
     Squad.liveLocaties.removeListener(_onLiveLocationsChanged);
-    unawaited(_locationSubscription?.cancel());
+    LiveLocatie.versie.removeListener(_opLocatie);
     _meldingTimer?.cancel();
     _zoekTekst.dispose();
     _zoekFocus.dispose();
+    _kaartZoom.removeListener(_opZoom);
     _kaartZoom.dispose();
+    _zoomStand.dispose();
     super.dispose();
-  }
-
-  Future<void> _toggleLocationTracking() async {
-    if (_requestingLocation) return;
-
-    final subscription = _locationSubscription;
-    if (subscription != null) {
-      _locationSubscription = null;
-      await subscription.cancel();
-      if (!mounted) return;
-      setState(() {
-        _routeAan = false;
-        _userMapPoint = null;
-        _locationAccuracy = null;
-        _locationMessage = 'Locatie volgen gestopt.';
-        _locationSettingsTarget = null;
-      });
-      return;
-    }
-
-    await _startLocationTracking();
-  }
-
-  Future<void> _startLocationTracking() async {
-    setState(() {
-      _requestingLocation = true;
-      _locationMessage = 'Je locatie wordt opgehaald…';
-      _locationSettingsTarget = null;
-      _userMapPoint = null;
-      _locationAccuracy = null;
-    });
-
-    try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!mounted) return;
-      if (!serviceEnabled) {
-        setState(() {
-          _locationMessage =
-              'Locatieservices staan uit. Schakel locatie in op je apparaat.';
-          _locationSettingsTarget = _LocationSettingsTarget.device;
-        });
-        return;
-      }
-
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (!mounted) return;
-
-      if (permission == LocationPermission.denied) {
-        setState(() {
-          _locationMessage =
-              'Locatietoestemming geweigerd. Sta locatie toe om je positie op de kaart te zien.';
-        });
-        return;
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        setState(() {
-          _locationMessage =
-              'Locatietoestemming permanent geweigerd. Schakel toegang in via Instellingen.';
-          _locationSettingsTarget = _LocationSettingsTarget.app;
-        });
-        return;
-      }
-
-      if (permission == LocationPermission.unableToDetermine) {
-        setState(() {
-          _locationMessage =
-              'Locatietoestemming kan niet worden vastgesteld. Controleer de app-instellingen.';
-          _locationSettingsTarget = _LocationSettingsTarget.app;
-        });
-        return;
-      }
-
-      await _locationSubscription?.cancel();
-      if (!mounted) return;
-      _locationSubscription =
-          Geolocator.getPositionStream(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
-              distanceFilter: 5,
-            ),
-          ).listen(
-            (position) {
-              final point = latLonNaarKaart(
-                position.latitude,
-                position.longitude,
-              );
-              if (!mounted) return;
-              if (point != null) laatsteKaartPlek = point;
-              // Eerste keer je locatie met de route aan: kaart naar jou toe
-              if (point != null && _routeAan && !_gecentreerd) {
-                _gecentreerd = true;
-                _centreerOp(point);
-              }
-              setState(() {
-                _userMapPoint = point;
-                _locationAccuracy = position.accuracy;
-                _locationMessage = point == null
-                    ? 'Je bent buiten het in kaart gebrachte terrein.'
-                    : null;
-                _locationSettingsTarget = null;
-              });
-            },
-            onError: (Object error, StackTrace stackTrace) {
-              debugPrint('Location stream failed: $error\n$stackTrace');
-              final failedSubscription = _locationSubscription;
-              _locationSubscription = null;
-              unawaited(failedSubscription?.cancel());
-              if (!mounted) return;
-              setState(() {
-                _userMapPoint = null;
-                _locationAccuracy = null;
-                _locationMessage = 'Locatie kon niet worden opgehaald.';
-                _locationSettingsTarget = null;
-              });
-            },
-          );
-      if (_userMapPoint == null && mounted) {
-        setState(() => _locationMessage = 'Wachten op GPS-signaal…');
-      }
-    } on PlatformException catch (error, stackTrace) {
-      debugPrint('Location setup failed: $error\n$stackTrace');
-      if (mounted) {
-        setState(() {
-          _locationMessage = 'Locatie kon niet worden opgehaald.';
-          _locationSettingsTarget = null;
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _requestingLocation = false);
-    }
-  }
-
-  Future<void> _openLocationSettings() async {
-    final target = _locationSettingsTarget;
-    if (target == null) return;
-
-    try {
-      final opened = target == _LocationSettingsTarget.device
-          ? await Geolocator.openLocationSettings()
-          : await Geolocator.openAppSettings();
-      if (!opened && mounted) {
-        setState(() {
-          _locationMessage = 'Instellingen konden niet worden geopend.';
-          _locationSettingsTarget = null;
-        });
-      }
-    } on PlatformException catch (error, stackTrace) {
-      debugPrint('Could not open location settings: $error\n$stackTrace');
-      if (mounted) {
-        setState(() {
-          _locationMessage = 'Instellingen konden niet worden geopend.';
-          _locationSettingsTarget = null;
-        });
-      }
-    }
   }
 
   // Rustige knoppen op de kaart: donker vlak, dunne grijze rand
@@ -575,11 +468,11 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Locatieknop: grijs = uit, lime = aan (met hoe nauwkeurig eronder).
   Widget _locatieKnop() {
-    final aan = _locationSubscription != null;
+    final aan = LiveLocatie.aan;
     return Tooltip(
       message: t(aan ? 'STOP LOCATIEVOLGEN' : 'VOLG MIJN LOCATIE'),
       child: Tap(
-        onTap: _requestingLocation ? null : _toggleLocationTracking,
+        onTap: _requestingLocation ? null : LiveLocatie.wissel,
         child: Container(
           width: 40,
           height: aan && _locationAccuracy != null ? 46 : 40,
@@ -719,7 +612,7 @@ class _MapScreenState extends State<MapScreen> {
           ),
           if (blijft)
             TextButton(
-              onPressed: _openLocationSettings,
+              onPressed: LiveLocatie.openInstellingen,
               style: TextButton.styleFrom(
                 foregroundColor: DQ.lime,
                 padding: EdgeInsets.zero,
@@ -728,7 +621,7 @@ class _MapScreenState extends State<MapScreen> {
               ),
               child: Text(
                 t(
-                  _locationSettingsTarget == _LocationSettingsTarget.app
+                  _locationSettingsTarget == LocatieInstelling.app
                       ? 'APP-INSTELLINGEN OPENEN'
                       : 'LOCATIE-INSTELLINGEN OPENEN',
                 ),
@@ -839,14 +732,30 @@ class _MapScreenState extends State<MapScreen> {
                     Tap(
                       onTap: open ? _sluitZoeken : _openZoeken,
                       child: SizedBox(
-                        width: 44,
-                        height: 44,
+                        width: 36,
+                        height: 38,
                         child: Icon(
                           open
                               ? LucideIcons.chevronUp
                               : LucideIcons.chevronDown,
-                          size: 18,
-                          color: Colors.white,
+                          size: 16,
+                          color: DQ.muted,
+                        ),
+                      ),
+                    ),
+                    // Kruisje: zoeken klaar, terug naar de filterknoppen
+                    Tooltip(
+                      message: t('SLUITEN'),
+                      child: Tap(
+                        onTap: _stopZoeken,
+                        child: const SizedBox(
+                          width: 38,
+                          height: 38,
+                          child: Icon(
+                            LucideIcons.x,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -1031,228 +940,235 @@ class _MapScreenState extends State<MapScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const PageHeading(
-                kicker: 'YOU ARE HERE',
-                title: 'GROUND MAP',
-                titleSize: 34,
+              // Kleine titel: zo krijgt de kaart zoveel mogelijk ruimte
+              Text('GROUND MAP', style: bc(26, color: Colors.white, height: 1)),
+              const SizedBox(height: 8),
+              // Vergrootglas + filterknoppen, of (tijdens zoeken) de zoekbalk
+              if (_zoekModus)
+                _zoekBalk()
+              else
+                Row(
+                  children: [
+                    Tooltip(
+                      message: t('ZOEKEN'),
+                      child: Tap(
+                        onTap: _beginZoeken,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          margin: const EdgeInsets.only(right: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF121212),
+                            border: Border.all(color: DQ.line2),
+                          ),
+                          child: const Picto('Zoek', size: 14, color: DQ.paper),
+                        ),
+                      ),
+                    ),
+                    Expanded(child: _filterRij()),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(child: _kaartVak()),
+      ],
+    );
+  }
+
+  Widget _filterRij() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final (name, icon) in _knoppen)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Tap(
+              // Nog een keer tikken = filter uit (alles zien)
+              onTap: () => setState(
+                () => _filters.contains(name)
+                    ? _filters.remove(name)
+                    : _filters.add(name),
               ),
-              const SizedBox(height: 8),
-              _zoekBalk(),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              child: Container(
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: _filters.contains(name)
+                      ? DQ.paper
+                      : const Color(0xFF121212),
+                  border: Border.all(
+                    color: _filters.contains(name) ? DQ.paper : DQ.line2,
+                  ),
+                ),
                 child: Row(
                   children: [
-                    for (final (name, icon) in _knoppen)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: Tap(
-                          // Nog een keer tikken = filter uit (alles zien)
-                          onTap: () => setState(
-                            () => _filters.contains(name)
-                                ? _filters.remove(name)
-                                : _filters.add(name),
-                          ),
-                          child: Container(
-                            height: 34,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            decoration: BoxDecoration(
-                              color: _filters.contains(name)
-                                  ? DQ.paper
-                                  : const Color(0xFF121212),
-                              border: Border.all(
-                                color: _filters.contains(name)
-                                    ? DQ.paper
-                                    : DQ.line2,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                DqIcon(
-                                  icon,
-                                  size: 14,
-                                  color: _filters.contains(name)
-                                      ? DQ.dark
-                                      : DQ.muted,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  t(name),
-                                  style: inter(
-                                    8,
-                                    weight: FontWeight.w800,
-                                    color: _filters.contains(name)
-                                        ? DQ.dark
-                                        : DQ.muted,
-                                  ),
-                                ),
-                              ],
-                            ),
+                    DqIcon(
+                      icon,
+                      size: 14,
+                      color: _filters.contains(name) ? DQ.dark : DQ.muted,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      t(name),
+                      style: inter(
+                        8,
+                        weight: FontWeight.w800,
+                        color: _filters.contains(name) ? DQ.dark : DQ.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// De kaart zelf, met de knoppen en meldingen erop.
+  Widget _kaartVak() => LayoutBuilder(
+    builder: (context, box) {
+      // De kaart vult het hele vak (je schuift hem heen en weer)
+      final venster = box.biggest;
+      var kaart = Size(
+        venster.height * festivalMapWidth / festivalMapHeight,
+        venster.height,
+      );
+      if (kaart.width < venster.width) {
+        kaart = Size(
+          venster.width,
+          venster.width * festivalMapHeight / festivalMapWidth,
+        );
+      }
+      _venster = venster;
+      _kaart = kaart;
+      if (!_beginGezet) {
+        _beginGezet = true;
+        // Bij openen: midden van de kaart in beeld
+        // (Niet als er al een route aan staat: die zet de kaart zelf)
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_routeAan) return;
+          _centreerOp(
+            const Offset(festivalMapWidth / 2, festivalMapHeight / 2),
+            zoom: 1,
+          );
+        });
+      }
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRect(
+              child: InteractiveViewer(
+                transformationController: _kaartZoom,
+                constrained: false,
+                minScale: 1,
+                maxScale: 4,
+                child: SizedBox(
+                  width: kaart.width,
+                  height: kaart.height,
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _zoomStand,
+                    builder: (context, zoom, _) => FestivalKaart(
+                      filters: _filters,
+                      selected: _selected,
+                      punten: _kaartPunten,
+                      demoLocations: _demoLocations,
+                      onSelect: (stage) => setState(() => _selected = stage),
+                      userMapPoint: _userMapPoint,
+                      route: _huidigeRoute,
+                      onRoute: _routeNaar,
+                      zoom: zoom,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_locatiesLaden || _locatiesFout != null)
+            Positioned(
+              left: 10,
+              top: 10,
+              right: 60,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                color: _vlak,
+                child: Row(
+                  children: [
+                    if (_locatiesLaden)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: DQ.lime,
+                        ),
+                      )
+                    else
+                      const Icon(LucideIcons.info, size: 14, color: DQ.orange),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _locatiesLaden ? 'Locaties laden…' : _locatiesFout!,
+                        style: inter(7, color: DQ.paper),
+                      ),
+                    ),
+                    if (!_locatiesLaden)
+                      TextButton(
+                        onPressed: _laadLocaties,
+                        child: Text(
+                          'OPNIEUW',
+                          style: inter(
+                            7,
+                            weight: FontWeight.w800,
+                            color: DQ.lime,
                           ),
                         ),
                       ),
                   ],
                 ),
               ),
-            ],
+            ),
+          // Rechtsboven: locatie en zoomen in één rustige kolom
+          Positioned(
+            right: 10,
+            top: 10,
+            child: Column(
+              children: [
+                _locatieKnop(),
+                const SizedBox(height: 6),
+                _ZoomKnop(icoon: LucideIcons.plus, onTap: () => _zoom(1.5)),
+                _ZoomKnop(
+                  icoon: LucideIcons.minus,
+                  onTap: () => _zoom(1 / 1.5),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) {
-              // De kaart vult het hele vak (je schuift hem heen en weer)
-              final venster = box.biggest;
-              var kaart = Size(
-                venster.height * festivalMapWidth / festivalMapHeight,
-                venster.height,
-              );
-              if (kaart.width < venster.width) {
-                kaart = Size(
-                  venster.width,
-                  venster.width * festivalMapHeight / festivalMapWidth,
-                );
-              }
-              _venster = venster;
-              _kaart = kaart;
-              if (!_beginGezet) {
-                _beginGezet = true;
-                // Bij openen: midden van de kaart in beeld
-                // (Niet als er al een route aan staat: die zet de kaart zelf)
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (_routeAan) return;
-                  _centreerOp(
-                    const Offset(festivalMapWidth / 2, festivalMapHeight / 2),
-                    zoom: 1,
-                  );
-                });
-              }
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: ClipRect(
-                      child: InteractiveViewer(
-                        transformationController: _kaartZoom,
-                        constrained: false,
-                        minScale: 1,
-                        maxScale: 4,
-                        child: SizedBox(
-                          width: kaart.width,
-                          height: kaart.height,
-                          child: FestivalKaart(
-                            filters: _filters,
-                            selected: _selected,
-                            punten: _kaartPunten,
-                            demoLocations: _demoLocations,
-                            onSelect: (stage) =>
-                                setState(() => _selected = stage),
-                            userMapPoint: _userMapPoint,
-                            route: _huidigeRoute,
-                            onRoute: _routeNaar,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_locatiesLaden || _locatiesFout != null)
-                    Positioned(
-                      left: 10,
-                      top: 10,
-                      right: 60,
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        color: _vlak,
-                        child: Row(
-                          children: [
-                            if (_locatiesLaden)
-                              const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: DQ.lime,
-                                ),
-                              )
-                            else
-                              const Icon(
-                                LucideIcons.info,
-                                size: 14,
-                                color: DQ.orange,
-                              ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                _locatiesLaden
-                                    ? 'Locaties laden…'
-                                    : _locatiesFout!,
-                                style: inter(7, color: DQ.paper),
-                              ),
-                            ),
-                            if (!_locatiesLaden)
-                              TextButton(
-                                onPressed: _laadLocaties,
-                                child: Text(
-                                  'OPNIEUW',
-                                  style: inter(
-                                    7,
-                                    weight: FontWeight.w800,
-                                    color: DQ.lime,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  // Rechtsboven: locatie en zoomen in één rustige kolom
-                  Positioned(
-                    right: 10,
-                    top: 10,
-                    child: Column(
-                      children: [
-                        _locatieKnop(),
-                        const SizedBox(height: 6),
-                        _ZoomKnop(
-                          icoon: LucideIcons.plus,
-                          onTap: () => _zoom(1.5),
-                        ),
-                        _ZoomKnop(
-                          icoon: LucideIcons.minus,
-                          onTap: () => _zoom(1 / 1.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Linksboven: de route (alleen als die aan staat)
-                  if (_routeAan)
-                    Positioned(
-                      left: 10,
-                      right: 60,
-                      top: 10,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _routeLabel(),
-                      ),
-                    ),
-                  // Linksonder: melding (naast de SOS-knop)
-                  if (_melding() case final melding?)
-                    Positioned(
-                      left: 10,
-                      right: 140,
-                      bottom: 14,
-                      child: Align(
-                        alignment: Alignment.bottomLeft,
-                        child: melding,
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
+          // Linksboven: de route (alleen als die aan staat)
+          if (_routeAan)
+            Positioned(
+              left: 10,
+              right: 60,
+              top: 10,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _routeLabel(),
+              ),
+            ),
+          // Linksonder: melding (naast de SOS-knop)
+          if (_melding() case final melding?)
+            Positioned(
+              left: 10,
+              right: 140,
+              bottom: 14,
+              child: Align(alignment: Alignment.bottomLeft, child: melding),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 // Oude kaart: wordt (nog) niet gebruikt. Bespreken met Nanco.
