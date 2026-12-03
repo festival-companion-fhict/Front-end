@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../data/account.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
@@ -33,15 +34,62 @@ class _ReportScreenState extends State<ReportScreen> {
     ('OVERIG', 'Melden'),
   ];
 
-  /// Foto kiezen uit je galerij (op de computer: een bestand kiezen).
+  /// Foto toevoegen: kies eerst camera of galerij.
+  /// Lukt het niet (bijv. geen toestemming), dan zie je een melding.
   Future<void> _kiesFoto() async {
-    final bestand = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1200,
+    final bron = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: DQ.dark,
+      shape: const RoundedRectangleBorder(),
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (b, icoon, tekst) in [
+              (ImageSource.camera, LucideIcons.camera, 'FOTO MAKEN'),
+              (ImageSource.gallery, LucideIcons.image, 'KIES UIT GALERIJ'),
+            ])
+              Tap(
+                onTap: () => Navigator.of(sheet).pop(b),
+                child: Container(
+                  height: 56,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: DQ.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icoon, size: 20, color: Colors.white),
+                      const SizedBox(width: 14),
+                      Text(t(tekst), style: inter(11, color: Colors.white)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
-    if (bestand == null) return; // niets gekozen
-    final bytes = await bestand.readAsBytes();
-    setState(() => _foto = bytes);
+    if (bron == null) return; // niks gekozen
+    try {
+      final bestand = await ImagePicker().pickImage(
+        source: bron,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (bestand == null) return; // niets gekozen
+      final bytes = await bestand.readAsBytes();
+      if (mounted) setState(() => _foto = bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t('Foto toevoegen lukte niet. Geef de app toegang tot je camera en foto\'s.'),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -59,6 +107,14 @@ class _ReportScreenState extends State<ReportScreen> {
     'VERLOREN': ['Telefoon', 'Portemonnee', 'Sleutels', 'Tas'],
     'OVERIG': ['Te druk', 'Gladde vloer', 'Te donker'],
   };
+
+  /// Bijv. 'Emi van der Berg (emi@mail.nl)'.
+  String _afzender() {
+    final naam = [Account.voornaam, Account.tussenvoegsel, Account.achternaam]
+        .where((d) => d.isNotEmpty)
+        .join(' ');
+    return naam.isEmpty ? Account.email : '$naam (${Account.email})';
+  }
 
   /// Kopje met een nummer ervoor, bijv. [1] WAT WIL JE MELDEN?
   Widget _stap(int nummer, String text) => Padding(
@@ -199,11 +255,13 @@ class _ReportScreenState extends State<ReportScreen> {
           _zinKnoppen(),
           const SizedBox(height: 10),
           SizedBox(
-            height: 110,
+            height: 140,
             child: TextField(
               controller: _text,
               maxLines: null,
               expands: true,
+              maxLength: 500, // tekenlimiet, met teller eronder
+              onChanged: (_) => setState(() {}),
               textAlignVertical: TextAlignVertical.top,
               style: inter(12, weight: FontWeight.w500, color: Colors.white),
               decoration: InputDecoration(
@@ -287,10 +345,26 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          // Je melding gaat mee met je naam en e-mail (niet anoniem)
+          Row(
+            children: [
+              const DqIcon('Gebruiker', size: 16, color: DQ.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${t('Verstuurd als')} ${_afzender()}',
+                  style: inter(10, weight: FontWeight.w500, color: DQ.muted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Tap(
             onTap: () {
               FocusScope.of(context).unfocus();
+              // LATER (database): stuur hier categorie, tekst, foto, locatie,
+              // naam (Account.voornaam/achternaam) en Account.email mee.
               setState(() => _sent = true);
             },
             child: Container(
@@ -302,7 +376,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   const DqIcon(LucideIcons.send, size: 18, color: Colors.white),
                   const SizedBox(width: 9),
                   Text(
-                    t('VERSTUUR ANONIEM'),
+                    t('VERSTUUR MELDING'),
                     style: inter(9, color: Colors.white),
                   ),
                   const Spacer(),
@@ -395,7 +469,7 @@ class _ReportScreenState extends State<ReportScreen> {
           Text('THANKS,\nWARRIOR', style: bc(62, italic: true, height: 0.85)),
           const SizedBox(height: 14),
           Text(
-            '${t(_category)}${_location ? t(' · je locatie is anoniem meegestuurd') : ''}. '
+            '${t(_category)}${_location ? t(' · je locatie is meegestuurd') : ''}. '
             '${t('Het terreinteam pakt het op.')}',
             style: inter(
               11,

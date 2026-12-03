@@ -174,6 +174,7 @@ class _InstellingenState extends State<_Instellingen> {
     'Meldingen',
     'Locatie delen met squad',
     'Offline festivaldata',
+    'Tijdbalk bij live acts',
   ];
 
   Widget _regel(String tekst, Widget rechts) => Container(

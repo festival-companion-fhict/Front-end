@@ -230,6 +230,16 @@ class _NewsScreenState extends State<NewsScreen> {
           ),
           const SizedBox(height: 12),
           Container(height: 1, color: const Color(0xFF383838)),
+          // Niks in deze categorie? Zeg dat dan (anders lijkt het kapot)
+          if (berichten.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
+              child: Text(
+                t('Nog geen berichten in deze categorie.'),
+                textAlign: TextAlign.center,
+                style: inter(11, weight: FontWeight.w500, color: DQ.muted),
+              ),
+            ),
           for (final item in berichten)
             Tap(
               onTap: () => openNieuws(context, item),

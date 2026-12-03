@@ -159,7 +159,7 @@ class _FestivalIcoon extends StatelessWidget {
                   ),
                 ),
               ),
-              // Klein slotje bij festivals die nog niet open zijn
+              // Klein klokje bij festivals die nog komen
               if (!open && !gekozen)
                 Positioned(
                   right: -1,
@@ -173,7 +173,7 @@ class _FestivalIcoon extends StatelessWidget {
                       border: Border.all(color: FB.rand),
                     ),
                     child: const Icon(
-                      LucideIcons.lock,
+                      LucideIcons.clock,
                       size: 8,
                       color: FB.grijs,
                     ),

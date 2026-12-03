@@ -23,9 +23,6 @@ class ComingSoonScreen extends StatefulWidget {
   final Festival festival;
   final VoidCallback onTerug;
 
-  /// Festivals waarvoor je een melding hebt aangezet (alleen in deze sessie).
-  static final meldingAan = <String>{};
-
   @override
   State<ComingSoonScreen> createState() => _ComingSoonScreenState();
 }
@@ -35,7 +32,6 @@ class _ComingSoonScreenState extends State<ComingSoonScreen> {
   Widget build(BuildContext context) {
     final festival = widget.festival;
     final terugNaar = festivals.firstWhere((f) => f.open).naam;
-    final aan = ComingSoonScreen.meldingAan.contains(festival.naam);
     final pad = MediaQuery.paddingOf(context);
     return ColoredBox(
       color: FB.nacht,
@@ -56,27 +52,6 @@ class _ComingSoonScreenState extends State<ComingSoonScreen> {
           ),
           // 2. Licht waas: je ziet de pagina goed, maar hij is nog niet 'aan'
           const ColoredBox(color: Color(0x3307060B)),
-          // 3. Sneak peek-label bovenin
-          Positioned(
-            top: pad.top + 18,
-            right: 18,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: const Color(0x9907060B),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0x33FFFFFF)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(LucideIcons.eye, size: 14, color: Colors.white),
-                  const SizedBox(width: 6),
-                  Text('SNEAK PEEK', style: fbTekst(10, dik: true, spacing: 2)),
-                ],
-              ),
-            ),
-          ),
           // 4. De melding als FestiBestie-paneel onderin (niet wazig)
           Positioned(
             left: 0,
@@ -121,7 +96,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen> {
                                   Row(
                                     children: [
                                       const Icon(
-                                        LucideIcons.lock,
+                                        LucideIcons.clock,
                                         size: 12,
                                         color: FB.lime,
                                       ),
@@ -154,54 +129,12 @@ class _ComingSoonScreenState extends State<ComingSoonScreen> {
                         const SizedBox(height: 10),
                         Text(
                           t(
-                            'Binnenkort in FestiBestie. Zet een melding aan en je hoort het als eerste.',
+                            'Dit festival komt binnenkort naar FestiBestie.',
                           ),
                           style: fbTekst(13, color: const Color(0xFFB9B3CC)),
                         ),
                         const SizedBox(height: 16),
-                        // Hoofdknop: melding aan/uit
-                        Tap(
-                          onTap: () => setState(() {
-                            aan
-                                ? ComingSoonScreen.meldingAan.remove(
-                                    festival.naam,
-                                  )
-                                : ComingSoonScreen.meldingAan.add(
-                                    festival.naam,
-                                  );
-                          }),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: aan ? Colors.transparent : FB.lime,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: FB.lime, width: 1.5),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  aan ? LucideIcons.check : LucideIcons.bell,
-                                  size: 18,
-                                  color: aan ? FB.lime : FB.nacht,
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  aan
-                                      ? t('JE KRIJGT EEN MELDING')
-                                      : t('HOUD ME OP DE HOOGTE'),
-                                  style: fbTekst(
-                                    13,
-                                    dik: true,
-                                    spacing: 1.5,
-                                    color: aan ? FB.lime : FB.nacht,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        const SizedBox(height: 6),
                         // Tweede knop: terug
                         Tap(
                           onTap: widget.onTerug,

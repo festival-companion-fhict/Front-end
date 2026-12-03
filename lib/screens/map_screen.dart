@@ -38,7 +38,8 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> {
-  String _filter = ''; // '' = alles laten zien
+  /// Welke categorieën aan staan. Elke knop zet zijn eigen categorie aan/uit.
+  final Set<String> _filters = {...alleKaartFilters};
   String _selected = 'RED STAGE';
   StreamSubscription<Position>? _locationSubscription;
   Offset? _userMapPoint;
@@ -62,7 +63,12 @@ class _MapScreenState extends State<MapScreen> {
   void initState() {
     super.initState();
     // Komt de gebruiker van een andere pagina (bijv. een artiest)?
-    if (kaartStartFilter.isNotEmpty) _filter = kaartStartFilter;
+    // Van de homepagina via 'drukte'? Dan alleen stages + drukte aan
+    if (kaartStartFilter.isNotEmpty) {
+      _filters
+        ..clear()
+        ..addAll({'STAGES', kaartStartFilter});
+    }
     if (kaartStartSelectie.isNotEmpty) _selected = kaartStartSelectie;
     final routeMeteen = kaartStartRoute;
     kaartStartFilter = '';
@@ -113,6 +119,23 @@ class _MapScreenState extends State<MapScreen> {
     );
     _kaartZoom.value = Matrix4.diagonal3Values(zoom, zoom, 1.0)
       ..setTranslationRaw(x.toDouble(), y.toDouble(), 0.0);
+  }
+
+  /// In- of uitzoomen rond het midden van wat je nu ziet.
+  void _zoom(double factor) {
+    final m = _kaartZoom.value;
+    final huidig = m.getMaxScaleOnAxis();
+    final nieuw = (huidig * factor).clamp(1.0, 4.0);
+    // Welk punt van de kaart staat nu in het midden?
+    final midden = Offset(
+      (_venster.width / 2 - m.getTranslation().x) / huidig,
+      (_venster.height / 2 - m.getTranslation().y) / huidig,
+    );
+    final kaartPunt = Offset(
+      midden.dx / _kaart.width * festivalMapWidth,
+      midden.dy / _kaart.height * festivalMapHeight,
+    );
+    _centreerOp(kaartPunt, zoom: nieuw);
   }
 
   /// De route van jouw plek naar de gekozen stage, over de paden.
@@ -410,7 +433,7 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  static const _filters = [
+  static const _knoppen = [
     ('STAGES', 'Stages'),
     ('FOOD', 'Eten'),
     ('WATER', 'Waterpunt'),
@@ -440,23 +463,25 @@ class _MapScreenState extends State<MapScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final (name, icon) in _filters)
+                    for (final (name, icon) in _knoppen)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: Tap(
                           // Nog een keer tikken = filter uit (alles zien)
                           onTap: () => setState(
-                            () => _filter = _filter == name ? '' : name,
+                            () => _filters.contains(name)
+                              ? _filters.remove(name)
+                              : _filters.add(name),
                           ),
                           child: Container(
                             height: 34,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: _filter == name
+                              color: _filters.contains(name)
                                   ? DQ.paper
                                   : const Color(0xFF121212),
                               border: Border.all(
-                                color: _filter == name ? DQ.paper : DQ.line2,
+                                color: _filters.contains(name) ? DQ.paper : DQ.line2,
                               ),
                             ),
                             child: Row(
@@ -464,7 +489,7 @@ class _MapScreenState extends State<MapScreen> {
                                 DqIcon(
                                   icon,
                                   size: 14,
-                                  color: _filter == name ? DQ.dark : DQ.muted,
+                                  color: _filters.contains(name) ? DQ.dark : DQ.muted,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
@@ -472,7 +497,7 @@ class _MapScreenState extends State<MapScreen> {
                                   style: inter(
                                     8,
                                     weight: FontWeight.w800,
-                                    color: _filter == name ? DQ.dark : DQ.muted,
+                                    color: _filters.contains(name) ? DQ.dark : DQ.muted,
                                   ),
                                 ),
                               ],
@@ -527,7 +552,7 @@ class _MapScreenState extends State<MapScreen> {
                           width: kaart.width,
                           height: kaart.height,
                           child: FestivalKaart(
-                            filter: _filter,
+                            filters: _filters,
                             selected: _selected,
                             onSelect: (stage) =>
                                 setState(() => _selected = stage),
@@ -545,19 +570,44 @@ class _MapScreenState extends State<MapScreen> {
                     top: 10,
                     child: _locationControls(),
                   ),
-                  // Bestemming + GO onderin, boven de SOS-knop
+                  // Inzoomen en uitzoomen met knoppen (makkelijker dan knijpen)
                   Positioned(
-                    left: 10,
                     right: 10,
-                    bottom: 72,
-                    child: _MapSheet(
-                      selected: _selected,
-                      routeAan: _routeAan,
-                      route: _huidigeRoute,
-                      heeftLocatie: _userMapPoint != null,
-                      onGo: _startRoute,
+                    top: 60,
+                    child: Column(
+                      children: [
+                        _ZoomKnop(
+                          icoon: LucideIcons.plus,
+                          onTap: () => _zoom(1.5),
+                        ),
+                        const SizedBox(height: 6),
+                        _ZoomKnop(
+                          icoon: LucideIcons.minus,
+                          onTap: () => _zoom(1 / 1.5),
+                        ),
+                      ],
                     ),
                   ),
+                  // Bestemming + GO onderin, boven de SOS-knop.
+                  // Met het kruisje haal je hem weg; tik een stage aan
+                  // en hij komt terug.
+                  if (_selected.isNotEmpty)
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 72,
+                      child: _MapSheet(
+                        selected: _selected,
+                        routeAan: _routeAan,
+                        route: _huidigeRoute,
+                        heeftLocatie: _userMapPoint != null,
+                        onGo: _startRoute,
+                        onSluit: () => setState(() {
+                          _selected = '';
+                          _routeAan = false;
+                        }),
+                      ),
+                    ),
                 ],
               );
             },
@@ -921,10 +971,12 @@ class _MapSheet extends StatelessWidget {
     required this.routeAan,
     required this.route,
     required this.heeftLocatie,
+    required this.onSluit,
   });
 
   final String selected;
   final VoidCallback onGo;
+  final VoidCallback onSluit; // kruisje: balk weg
   final bool routeAan;
   final LoopRoute? route;
   final bool heeftLocatie;
@@ -938,7 +990,31 @@ class _MapSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      _blok(),
+      // Kruisje rechtsboven: balk sluiten
+      Positioned(
+        right: -8,
+        top: -8,
+        child: Tap(
+          onTap: onSluit,
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: DQ.dark,
+              border: Border.all(color: DQ.line2),
+            ),
+            child: const Icon(LucideIcons.x, size: 16, color: Colors.white),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _blok() => Container(
     color: DQ.paper,
     padding: const EdgeInsets.all(10),
     child: IntrinsicHeight(
@@ -952,14 +1028,20 @@ class _MapSheet extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  'DESTINATION 01',
-                  style: inter(
-                    7,
-                    weight: FontWeight.w800,
-                    spacing: 1.2,
-                    color: DQ.muted,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'DESTINATION 01',
+                        style: inter(
+                          7,
+                          weight: FontWeight.w800,
+                          spacing: 1.2,
+                          color: DQ.muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -1010,6 +1092,28 @@ class _MapSheet extends StatelessWidget {
           ),
         ],
       ),
+    ),
+  );
+}
+
+/// Vierkante knop om in of uit te zoomen op de kaart.
+class _ZoomKnop extends StatelessWidget {
+  const _ZoomKnop({required this.icoon, required this.onTap});
+
+  final IconData icoon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: onTap,
+    child: Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: const Color(0xE60B0B0B),
+        border: Border.all(color: DQ.line2),
+      ),
+      child: Icon(icoon, size: 18, color: Colors.white),
     ),
   );
 }

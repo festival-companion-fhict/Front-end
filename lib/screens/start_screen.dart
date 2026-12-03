@@ -6,6 +6,7 @@ import '../widgets/chrome.dart';
 import '../widgets/common.dart';
 import '../widgets/festival_balk.dart';
 import '../widgets/live.dart';
+import '../widgets/weerbericht.dart';
 
 class StartScreen extends StatelessWidget {
   const StartScreen({
@@ -126,15 +127,19 @@ class StartScreen extends StatelessWidget {
                         ),
                         Container(width: 1, color: const Color(0xFF555555)),
                         Expanded(
-                          child: ValueListenableBuilder<Weer?>(
-                            valueListenable: Weer.huidig,
-                            builder: (_, weer, _) => _StatusCell(
-                              leading: const WeerIcoon(
-                                size: 18,
-                                color: DQ.yellow,
+                          // Tik op het weer: weerbericht per uur
+                          child: Tap(
+                            onTap: () => toonWeerbericht(context),
+                            child: ValueListenableBuilder<Weer?>(
+                              valueListenable: Weer.huidig,
+                              builder: (_, weer, _) => _StatusCell(
+                                leading: const WeerIcoon(
+                                  size: 18,
+                                  color: DQ.yellow,
+                                ),
+                                title: weer?.temperatuur ?? '–°C',
+                                sub: weer?.verwachting ?? t('Weer laden...'),
                               ),
-                              title: weer?.temperatuur ?? '–°C',
-                              sub: weer?.verwachting ?? t('Weer laden...'),
                             ),
                           ),
                         ),

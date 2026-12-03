@@ -277,10 +277,20 @@ const puntStijl = {
   'EHBO': (Colors.white, 'EHBO', 'EHBO'),
 };
 
+/// Alle filterknoppen van de kaart (standaard staan ze allemaal aan).
+const alleKaartFilters = {
+  'STAGES',
+  'FOOD',
+  'WATER',
+  'WC',
+  'DRUKTE',
+  'VRIENDEN',
+};
+
 class FestivalKaart extends StatelessWidget {
   const FestivalKaart({
     super.key,
-    this.filter = '',
+    this.filters = alleKaartFilters,
     this.selected = '',
     this.onSelect,
     this.userMapPoint,
@@ -288,7 +298,8 @@ class FestivalKaart extends StatelessWidget {
   });
 
   final LoopRoute? route; // looproute over de paden (of null)
-  final String filter; // welke filterknop actief is ('' = alles)
+  /// Welke categorieën aan staan (elke knop zet zijn eigen categorie aan/uit).
+  final Set<String> filters;
   final String selected; // welke stage geselecteerd is
   final ValueChanged<String>? onSelect;
   final Offset? userMapPoint;
@@ -320,8 +331,10 @@ class FestivalKaart extends StatelessWidget {
                   ),
                 ),
 
-              // Stages: onzichtbare knoppen boven elke stage
-              for (final s in kaartStages)
+              // Stages: onzichtbare knoppen boven elke stage (STAGES aan)
+              for (final s in filters.contains('STAGES')
+                  ? kaartStages
+                  : const <KaartStage>[])
                 Positioned(
                   left: s.vak.left * sx,
                   top: s.vak.top * sy,
@@ -344,6 +357,31 @@ class FestivalKaart extends StatelessWidget {
                     ),
                   ),
                 ),
+
+              // DRUKTE aan: per stage een labeltje met hoe druk het is
+              // (met tekst, dus ook duidelijk als je kleurenblind bent)
+              if (filters.contains('DRUKTE'))
+                for (final s in kaartStages)
+                  Positioned(
+                    left: s.vak.left * sx,
+                    top: s.vak.top * sy - 6,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        color: _drukteKleur(s.drukte),
+                        // Klein, want de kaart is klein (zoom in om te lezen)
+                        child: Text(
+                          t(s.drukte),
+                          style: const TextStyle(
+                            fontFamily: 'Bebas',
+                            fontSize: 6,
+                            height: 1.2,
+                            color: DQ.dark,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
 
               // Eten, water, wc, EHBO
               for (final p in kaartPunten.where(_zichtbaar))
@@ -374,7 +412,7 @@ class FestivalKaart extends StatelessWidget {
 
               // Vrienden uit je squad (bij 'alles' en bij VRIENDEN).
               // Ververst vanzelf als je squad verandert.
-              if (filter == '' || filter == 'VRIENDEN')
+              if (filters.contains('VRIENDEN'))
                 Positioned.fill(
                   child: ValueListenableBuilder<int>(
                     valueListenable: Squad.versie,
@@ -425,13 +463,18 @@ class FestivalKaart extends StatelessWidget {
     );
   }
 
-  /// Welke punten (eten, water, wc, EHBO) zie je bij dit filter?
-  bool _zichtbaar(KaartPunt p) => switch (filter) {
-    '' => true, // alles
-    'FOOD' => p.soort == 'ETEN',
-    'WATER' || 'WC' => p.soort == filter || p.soort == 'EHBO',
-    'DRUKTE' => p.soort == 'EHBO',
-    _ => false, // STAGES en VRIENDEN: geen punten
+  /// Welke punten zie je? EHBO altijd (veiligheid), de rest per knop.
+  bool _zichtbaar(KaartPunt p) => switch (p.soort) {
+    'ETEN' => filters.contains('FOOD'),
+    'WATER' => filters.contains('WATER'),
+    'WC' => filters.contains('WC'),
+    _ => true,
+  };
+
+  Color _drukteKleur(String drukte) => switch (drukte) {
+    'ZEER DRUK' => DQ.red,
+    'DRUK' => DQ.orange,
+    _ => DQ.lime,
   };
 
   /// Echte afstand over de paden vanaf jouw locatie, bijv. '420 M · 6 MIN'.
@@ -511,7 +554,8 @@ void toonStageInfo(BuildContext context, KaartStage s, {String? lopen}) {
     ],
     regels: [
       ('Menigde', t('DRUKTE'), t(s.drukte)),
-      ('Navigatie', t('LOPEN'), lopen ?? s.lopen),
+      // Looptijd alleen met je echte locatie (anders klopt hij nooit)
+      ('Navigatie', t('LOPEN'), lopen ?? t('ZET JE LOCATIE AAN')),
     ],
   );
 }
@@ -524,7 +568,10 @@ void toonPuntInfo(BuildContext context, KaartPunt p, {String? lopen}) {
     kicker: stijl.$3,
     titel: p.titel,
     tekst: p.info,
-    regels: [('Navigatie', 'LOPEN', lopen ?? p.lopen)],
+    regels: [
+      // Looptijd alleen met je echte locatie (anders klopt hij nooit)
+      ('Navigatie', t('LOPEN'), lopen ?? t('ZET JE LOCATIE AAN')),
+    ],
   );
 }
 

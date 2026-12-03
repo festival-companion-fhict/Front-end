@@ -188,9 +188,12 @@ class _LineupScreenState extends State<LineupScreen> {
           ),
         ),
         SliverToBoxAdapter(child: Container(height: 1, color: DQ.line)),
-        // De acts
-        SliverList.list(
-          children: [
+        // De acts. Allemaal meteen opbouwen (Column), anders bestaat de
+        // act van "nu" nog niet en kan de lijst er niet naartoe springen.
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             for (final (i, act) in acts.indexed)
               _ActRow(
                 key: i == nuIndex ? _nuKey : null,
@@ -221,7 +224,8 @@ class _LineupScreenState extends State<LineupScreen> {
                   style: inter(11, weight: FontWeight.w500, color: DQ.muted),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 80)),
       ],
@@ -557,7 +561,8 @@ class _ActRow extends StatelessWidget {
                   clipBehavior: Clip.hardEdge,
                   children: [
                     // Voortgangsbalk onderin: hoe ver de set al is
-                    if (live)
+                    // (uit te zetten in je profiel: "Tijdbalk bij live acts")
+                    if (live && Instellingen.aan('Tijdbalk bij live acts'))
                       Positioned(
                         left: 0,
                         right: 0,

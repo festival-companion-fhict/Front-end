@@ -10,6 +10,7 @@ import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import 'common.dart';
 import 'live.dart';
+import 'weerbericht.dart';
 
 /// Het DEFQON.1-logo als tekst.
 class Brand extends StatelessWidget {
@@ -267,9 +268,17 @@ class _LiveStripState extends State<LiveStrip> {
           const Spacer(),
           divider(),
           const SizedBox(width: 10),
-          const WeerIcoon(size: 13, color: DQ.dark),
-          const SizedBox(width: 3),
-          WeerTemperatuur(style: inter(7, color: DQ.dark)),
+          // Tik op het weer: weerbericht per uur
+          Tap(
+            onTap: () => toonWeerbericht(context),
+            child: Row(
+              children: [
+                const WeerIcoon(size: 13, color: DQ.dark),
+                const SizedBox(width: 3),
+                WeerTemperatuur(style: inter(7, color: DQ.dark)),
+              ],
+            ),
+          ),
         ],
       ),
     );

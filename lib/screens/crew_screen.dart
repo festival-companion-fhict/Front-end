@@ -372,7 +372,7 @@ class CrewScreen extends StatelessWidget {
           ],
           const SizedBox(height: 24),
           Tap(
-            onTap: () => Squad.verlaat(),
+            onTap: () => _bevestigVerlaten(context),
             child: Container(
               height: 48,
               alignment: Alignment.center,
@@ -722,4 +722,55 @@ class CrewScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Eerst vragen: weet je het zeker? Pas bij "Ja, verlaten" ga je eruit.
+Future<void> _bevestigVerlaten(BuildContext context) async {
+  final zeker = await showDialog<bool>(
+    context: context,
+    barrierColor: const Color(0xCC000000),
+    builder: (dialoog) => Dialog(
+      backgroundColor: DQ.dark,
+      shape: const RoundedRectangleBorder(),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t('SQUAD VERLATEN?'), style: bc(28)),
+            const SizedBox(height: 8),
+            Text(
+              t('Je ziet je vrienden dan niet meer. Je kunt later opnieuw meedoen met de code.'),
+              style: inter(11, weight: FontWeight.w500, color: DQ.muted),
+            ),
+            const SizedBox(height: 20),
+            Tap(
+              onTap: () => Navigator.of(dialoog).pop(true),
+              child: Container(
+                height: 48,
+                alignment: Alignment.center,
+                color: DQ.red,
+                child: Text(
+                  t('JA, VERLATEN'),
+                  style: inter(10, color: Colors.white),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Tap(
+              onTap: () => Navigator.of(dialoog).pop(false),
+              child: Container(
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(border: Border.all(color: DQ.line2)),
+                child: Text(t('ANNULEREN'), style: inter(10, color: Colors.white)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (zeker == true) await Squad.verlaat();
 }

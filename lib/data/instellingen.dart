@@ -11,6 +11,7 @@ class Instellingen {
     'Meldingen': true,
     'Locatie delen met squad': true,
     'Offline festivaldata': false,
+    'Tijdbalk bij live acts': true,
     // Bel-knop bij NIEUWS
     'BELANGRIJK': true,
     'PROGRAMMA': true,

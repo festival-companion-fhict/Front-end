@@ -6,10 +6,18 @@ import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
 
 /// Opent de nieuwspagina van één bericht.
+/// Met een korte, lichte overgang: dat voelt sneller dan de standaard
+/// zoom-animatie van Android (die ging haperen als je vaak open en dicht deed).
 void openNieuws(BuildContext context, NewsItem item) {
-  Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => NewsDetailScreen(item: item)));
+  Navigator.of(context).push(
+    PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 160),
+      reverseTransitionDuration: const Duration(milliseconds: 120),
+      pageBuilder: (_, _, _) => NewsDetailScreen(item: item),
+      transitionsBuilder: (_, animatie, _, kind) =>
+          FadeTransition(opacity: animatie, child: kind),
+    ),
+  );
 }
 
 /// De categorieën uit de database (tabel aankondigingen).

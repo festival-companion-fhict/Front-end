@@ -53,11 +53,12 @@ class _EmergencySheetState extends State<EmergencySheet> {
                 ),
                 child: Stack(
                   children: [
-                    const Positioned(
+                    // Witte streep bovenin (SOS = alleen rood en wit)
+                    Positioned(
                       left: 0,
                       right: 0,
                       top: 0,
-                      child: HazardStripes(height: 8),
+                      child: Container(height: 6, color: Colors.white),
                     ),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
@@ -94,8 +95,8 @@ class _EmergencySheetState extends State<EmergencySheet> {
     child: Container(
       width: 65,
       height: 65,
-      color: DQ.dark,
-      child: DqIcon(icon, size: 30, color: Colors.white),
+      color: Colors.white,
+      child: DqIcon(icon, size: 30, color: DQ.red),
     ),
   );
 
@@ -108,14 +109,13 @@ class _EmergencySheetState extends State<EmergencySheet> {
       const SizedBox(height: 52),
       Container(
         padding: const EdgeInsets.all(14),
-        decoration: const BoxDecoration(
-          color: DQ.dark,
-          border: Border(left: BorderSide(color: DQ.yellow, width: 4)),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.white, width: 2),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const DqIcon('Info', size: 22, color: DQ.yellow),
+            const DqIcon('Info', size: 22, color: Colors.white),
             const SizedBox(width: 12),
             Expanded(
               child: Text.rich(
@@ -123,7 +123,7 @@ class _EmergencySheetState extends State<EmergencySheet> {
                   children: [
                     TextSpan(
                       text: t('Levensgevaarlijk? '),
-                      style: inter(12, color: DQ.yellow),
+                      style: inter(12, color: Colors.white),
                     ),
                     TextSpan(
                       text: t(
@@ -220,7 +220,9 @@ class _EmergencySheetState extends State<EmergencySheet> {
       ),
       const SizedBox(height: 18),
       Container(
-        color: DQ.dark,
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.white, width: 2),
+        ),
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -234,7 +236,7 @@ class _EmergencySheetState extends State<EmergencySheet> {
                 color: Colors.white,
               ),
             ),
-            Text('3—5 MIN', style: bc(27, color: DQ.lime)),
+            Text('3—5 MIN', style: bc(27, color: Colors.white)),
           ],
         ),
       ),
@@ -243,9 +245,9 @@ class _EmergencySheetState extends State<EmergencySheet> {
         onTap: widget.close,
         child: Container(
           height: 50,
-          color: DQ.paper,
+          color: Colors.white,
           alignment: Alignment.center,
-          child: Text(t('BEGREPEN'), style: inter(10, color: DQ.dark)),
+          child: Text(t('BEGREPEN'), style: inter(10, color: DQ.red)),
         ),
       ),
     ],
@@ -269,15 +271,16 @@ class _Option extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = dark ? Colors.white : DQ.dark;
+    // SOS heeft maar twee kleuren: wit vlak met rode tekst
+    const fg = DQ.red;
     return Tap(
       onTap: onTap,
       child: Container(
         height: 70,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: dark ? DQ.dark : DQ.paper,
-          border: const Border(bottom: BorderSide(color: DQ.line)),
+          color: Colors.white,
+          border: const Border(bottom: BorderSide(color: DQ.red, width: 2)),
         ),
         child: Row(
           children: [

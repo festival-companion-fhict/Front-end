@@ -288,15 +288,26 @@ const _engels = <String, String>{
       'Demo: any email address with a password works.',
   'Ingelogd als': 'Logged in as',
   'UITLOGGEN': 'LOG OUT',
-  'Binnenkort in FestiBestie. Zet een melding aan en je hoort het als eerste.':
-      'Coming soon to FestiBestie. Turn on notifications and be the first to know.',
+  'Dit festival komt binnenkort naar FestiBestie.':
+      'This festival is coming to FestiBestie soon.',
   'TERREINSTATUS': 'SITE STATUS',
   'TEMPERATUUR': 'TEMPERATURE',
-  'HOUD ME OP DE HOOGTE': 'NOTIFY ME',
-  'JE KRIJGT EEN MELDING': "YOU'LL BE NOTIFIED",
   'Zodra het zover is vind je hier de line-up, de kaart en je crew.':
       "As soon as it's ready, you'll find the line-up, the map and your crew here.",
   'VRIENDEN': 'FRIENDS',
+  'Nog geen berichten in deze categorie.': 'No news in this category yet.',
+  'Tijdbalk bij live acts': 'Progress bar for live acts',
+  // Weerbericht
+  'WEERBERICHT · BIDDINGHUIZEN': 'WEATHER · BIDDINGHUIZEN',
+  'PER UUR': 'HOURLY',
+  'Zonnig': 'Sunny',
+  'Half bewolkt': 'Partly cloudy',
+  'Mist': 'Fog',
+  'Onweer': 'Thunderstorm',
+  'Sneeuw': 'Snow',
+  'Regen': 'Rain',
+  'Bewolkt': 'Cloudy',
+  'ZET JE LOCATIE AAN': 'TURN ON YOUR LOCATION',
   // Stage-info op de kaart
   'DAARNA': 'AFTER THAT',
   'LOPEN': 'WALK',
@@ -326,6 +337,19 @@ const _engels = <String, String>{
   'Je zit nu in squad': "You're now in squad",
   'MEEDOEN': 'JOIN',
   'DEMO: TESTVRIEND TOEVOEGEN': 'DEMO: ADD TEST FRIEND',
+  'Foto toevoegen lukte niet. Geef de app toegang tot je camera en foto\'s.':
+      'Adding a photo failed. Allow the app to use your camera and photos.',
+  'Verstuurd als':
+      'Sent as',
+  'VERSTUUR MELDING':
+      'SEND REPORT',
+  ' · je locatie is meegestuurd':
+      ' · your location was included',
+  'SQUAD VERLATEN?': "LEAVE SQUAD?",
+  'Je ziet je vrienden dan niet meer. Je kunt later opnieuw meedoen met de code.':
+      "You won't see your friends anymore. You can rejoin later with the code.",
+  'JA, VERLATEN': "YES, LEAVE",
+  'ANNULEREN': "CANCEL",
   'Deze squad is vol (max. 10 mensen).': 'This squad is full (max. 10 people).',
   'Deze squad bestaat niet. Check de code nog eens.':
       "That squad doesn't exist. Check the code again.",
