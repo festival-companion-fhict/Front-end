@@ -68,6 +68,8 @@ const _engels = <String, String>{
   'MIN NOG': 'MIN LEFT',
   'DRUKTE': 'CROWDS',
   '92% capaciteit': '92% capacity',
+  'capaciteit': 'capacity',
+  'Oordoppen bij de hand': 'Keep earplugs handy',
   'GELUID': 'SOUND',
   'Oordoppen aangeraden': 'Earplugs advised',
   'HIERNA · 19:10': 'UP NEXT · 19:10',
@@ -355,6 +357,8 @@ const _engels = <String, String>{
       "That squad doesn't exist. Check the code again.",
   // Line-up en tijd
   'HIERNA': 'UP NEXT',
+  'JOUW VOLGENDE FAVORIET': 'YOUR NEXT FAVORITE',
+  'STOP ROUTE': 'STOP ROUTE',
   'Begint over': 'Starts in',
   'minuten': 'minutes',
   'Begint om': 'Starts at',

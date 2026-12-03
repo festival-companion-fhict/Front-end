@@ -4,13 +4,23 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../app_shell.dart';
 import '../data/festival_data.dart';
 import '../data/festivaltijd.dart';
+import '../data/stage_status.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/festival_kaart.dart';
 import '../widgets/live.dart';
 import 'map_screen.dart';
 
 const _ink2 = Color(0xFF15111A);
+
+/// UP NEXT: je volgende favoriet (♡), anders wie hierna op jouw stage speelt.
+/// Geeft ook terug of het een favoriet is.
+(Act?, bool) _upNext() {
+  final favoriet = FestivalTijd.volgendeFavoriet();
+  if (favoriet != null) return (favoriet, true);
+  return (FestivalTijd.hiernaOp(jouwStage()) ?? FestivalTijd.hierna(), false);
+}
 
 /// Scherm 2: home – "Je bent nu bij RED STAGE".
 class HomeScreen extends StatelessWidget {
@@ -34,6 +44,12 @@ class HomeScreen extends StatelessWidget {
       go(DqPage.artist);
     }
 
+    // NEAR YOU: kaart open met de route naar het dichtstbijzijnde punt
+    void naarDichtstbij(String soort) {
+      kaartStartSoort = soort;
+      go(DqPage.map);
+    }
+
     return ColoredBox(
       color: const Color(0xFF0D0B12),
       child: SingleChildScrollView(
@@ -51,40 +67,56 @@ class HomeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Tap(
-                          onTap: () {
-                            kaartStartFilter = 'DRUKTE';
-                            go(DqPage.map);
-                          },
-                          child: const _Metric(
-                            color: DQ.aqua,
-                            icon: 'Crew',
-                            label: 'DRUKTE',
-                            value: 'ZEER DRUK',
-                            sub: '92% capaciteit',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Tap(
-                          onTap: () => _toonOordoppen(context),
-                          child: const _Metric(
-                            color: DQ.fuchsia,
-                            icon: LucideIcons.volume2,
-                            label: 'GELUID',
-                            value: '102 DB',
-                            sub: 'Oordoppen aangeraden',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  _UpNext(onTap: () => openAct(_upNext().$1)),
                   const SizedBox(height: 8),
-                  _UpNext(onTap: () => openAct(FestivalTijd.hierna())),
+                  // Drukte en geluid van de stage waar je bent
+                  // (ververst elke 30 seconden)
+                  ValueListenableBuilder<int>(
+                    valueListenable: FestivalTijd.tik,
+                    builder: (context, _, _) {
+                      final stage = jouwStage();
+                      final db = stageDecibel(stage);
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Tap(
+                              onTap: () {
+                                kaartStartFilter = 'DRUKTE';
+                                go(DqPage.map);
+                              },
+                              child: _Metric(
+                                color: DQ.aqua,
+                                icon: 'Crew',
+                                label: 'DRUKTE',
+                                stage: stage,
+                                value: t(stageDrukte(stage)),
+                                sub:
+                                    '${stageCapaciteit(stage)}% ${t('capaciteit')}',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Tap(
+                              onTap: () => _toonOordoppen(context, db),
+                              child: _Metric(
+                                color: DQ.fuchsia,
+                                icon: LucideIcons.volume2,
+                                label: 'GELUID',
+                                stage: stage,
+                                value: '$db DB',
+                                sub: t(
+                                  db >= 100
+                                      ? 'Oordoppen aangeraden'
+                                      : 'Oordoppen bij de hand',
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(2, 25, 2, 10),
                     child: Row(
@@ -119,7 +151,7 @@ class HomeScreen extends StatelessWidget {
                           'Waterpunt',
                           'WATER',
                           '1 min · rustig',
-                          () => go(DqPage.map),
+                          () => naarDichtstbij('WATER'),
                         ),
                       ),
                       const SizedBox(width: 7),
@@ -129,17 +161,17 @@ class HomeScreen extends StatelessWidget {
                           'Wc',
                           'TOILET',
                           '2 min · druk',
-                          () => go(DqPage.map),
+                          () => naarDichtstbij('WC'),
                         ),
                       ),
                       const SizedBox(width: 7),
                       Expanded(
                         child: _Nearby(
-                          const Color(0xFFF3F0F6),
+                          DQ.fuchsia,
                           'EHBO',
                           'EHBO',
                           '3 min · open',
-                          () => go(DqPage.map),
+                          () => naarDichtstbij('EHBO'),
                         ),
                       ),
                     ],
@@ -156,7 +188,7 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Smalle lime balk: waar je nu bent + knop om te wijzigen.
+/// Smalle lime balk: bij welke stage je nu bent (tik = kaart).
 class _Presence extends StatelessWidget {
   const _Presence({required this.go});
 
@@ -166,38 +198,27 @@ class _Presence extends StatelessWidget {
   Widget build(BuildContext context) => Tap(
     onTap: () => go(DqPage.map),
     child: Container(
-      height: 64,
+      height: 42,
       color: DQ.acid,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Row(
         children: [
-          const DqIcon('Target', size: 20, color: _ink2),
+          const DqIcon('Target', size: 16, color: _ink2),
           const SizedBox(width: 10),
+          Text(
+            t('JE BENT NU BIJ'),
+            style: inter(7, color: _ink2, spacing: 1.2),
+          ),
+          const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  t('JE BENT NU BIJ'),
-                  style: inter(7, color: _ink2, spacing: 1.2),
-                ),
-                Text('RED STAGE', style: bc(24, color: _ink2, height: 1)),
-              ],
+            child: Text(
+              jouwStage(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: bc(18, color: _ink2, height: 1),
             ),
           ),
-          Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            color: _ink2,
-            child: Row(
-              children: [
-                Text(t('WIJZIG'), style: inter(8, color: Colors.white)),
-                const SizedBox(width: 6),
-                const DqIcon('Kaart', size: 15, color: DQ.acid),
-              ],
-            ),
-          ),
+          const DqIcon('Kaart', size: 15, color: _ink2),
         ],
       ),
     ),
@@ -205,7 +226,7 @@ class _Presence extends StatelessWidget {
 }
 
 /// Tip over oordoppen (als je op de GELUID-kaart tikt).
-void _toonOordoppen(BuildContext context) {
+void _toonOordoppen(BuildContext context, int db) {
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: DQ.dark,
@@ -222,7 +243,7 @@ void _toonOordoppen(BuildContext context) {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  t('GELUID · 102 DB'),
+                  '${t('GELUID')} · $db DB',
                   style: inter(9, color: DQ.fuchsia, spacing: 2),
                 ),
                 const SizedBox(height: 6),
@@ -438,6 +459,7 @@ class _Metric extends StatelessWidget {
     required this.color,
     required this.icon,
     required this.label,
+    required this.stage,
     required this.value,
     required this.sub,
   });
@@ -445,6 +467,7 @@ class _Metric extends StatelessWidget {
   final Color color;
   final Object icon;
   final String label;
+  final String stage; // over welke stage dit gaat
   final String value;
   final String sub;
 
@@ -461,15 +484,29 @@ class _Metric extends StatelessWidget {
           children: [
             DqIcon(icon, size: 22, color: _ink2),
             const Spacer(),
-            Text(t(label), style: inter(7, color: _ink2, spacing: 1.2)),
+            // Waar het over gaat: bijv. DRUKTE / RED STAGE
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(t(label), style: inter(7, color: _ink2, spacing: 1.2)),
+                const SizedBox(height: 2),
+                Text(stage, style: bc(14, color: _ink2, height: 1)),
+              ],
+            ),
           ],
         ),
         const Spacer(),
-        Text(t(value), style: bc(25, color: _ink2, height: 0.9)),
+        Text(value, style: bc(25, color: _ink2, height: 0.9)),
         const SizedBox(height: 4),
-        Text(
-          t(sub),
-          style: inter(7, color: _ink2, weight: FontWeight.w500),
+        // Altijd op één regel (kleiner op smalle telefoons)
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            sub,
+            maxLines: 1,
+            style: inter(7, color: _ink2, weight: FontWeight.w500),
+          ),
         ),
       ],
     ),
@@ -484,86 +521,98 @@ class _UpNext extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: FestivalTijd.tik,
-    builder: (context, _, _) => _bouw(FestivalTijd.hierna()),
+    builder: (context, _, _) {
+      final (act, favoriet) = _upNext();
+      return _bouw(act, favoriet);
+    },
   );
 
-  Widget _bouw(Act? act) => Tap(
-    onTap: onTap,
-    child: Container(
-      height: 108,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: const Color(0xFF17131F),
-        borderRadius: BorderRadius.zero,
-        border: Border.all(color: const Color(0xFF3A3544)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    act == null
-                        ? t('HIERNA')
-                        : '${t('HIERNA')} · ${act.kaartNaam} · ${act.time}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: inter(7, color: DQ.acid, spacing: 1.1),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    act?.artist ?? '–',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: bc(21, color: Colors.white),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    act == null
-                        ? ''
-                        : FestivalTijd.minutenTot(act) < 60
-                        ? '${t('Begint over')} ${FestivalTijd.minutenTot(act)} ${t('minuten')}'
-                        : '${t('Begint om')} ${act.time}',
-                    style: inter(
-                      7,
-                      weight: FontWeight.w500,
-                      color: const Color(0xFF7F7988),
+  Widget _bouw(Act? act, bool favoriet) {
+    // Blokje in de kleur van de stage (tekst donker op lichte kleuren)
+    final kleur = act == null ? DQ.impact : stageKleur(act.kaartNaam);
+    final letters = kleur.computeLuminance() > 0.4 ? _ink2 : Colors.white;
+    final kop = t(favoriet ? 'JOUW VOLGENDE FAVORIET' : 'HIERNA');
+    return Tap(
+      onTap: onTap,
+      child: Container(
+        height: 108,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xFF17131F),
+          borderRadius: BorderRadius.zero,
+          border: Border.all(color: const Color(0xFF3A3544)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      // Favoriet: lange titel, dus de stage staat onderaan
+                      act == null || favoriet
+                          ? kop
+                          : '$kop · ${act.kaartNaam} · ${act.time}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: inter(7, color: DQ.acid, spacing: 1.1),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Transform(
-            transform: skew(-5),
-            alignment: Alignment.center,
-            child: Container(
-              width: 69,
-              color: DQ.impact,
-              alignment: Alignment.center,
-              child: Transform(
-                transform: skew(5),
-                alignment: Alignment.center,
-                child: Text(
-                  act == null ? '' : _letters(act.artist),
-                  style: bc(25, color: Colors.white),
+                    const SizedBox(height: 5),
+                    Text(
+                      act?.artist ?? '–',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: bc(21, color: Colors.white),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      act == null
+                          ? ''
+                          : favoriet
+                          ? '${act.kaartNaam} · ${act.time}'
+                          : FestivalTijd.minutenTot(act) < 60
+                          ? '${t('Begint over')} ${FestivalTijd.minutenTot(act)} ${t('minuten')}'
+                          : '${t('Begint om')} ${act.time}',
+                      style: inter(
+                        7,
+                        weight: FontWeight.w500,
+                        color: const Color(0xFF7F7988),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: DqIcon('Pijl_rechts', size: 17, color: Colors.white),
-          ),
-        ],
+            Transform(
+              transform: skew(-5),
+              alignment: Alignment.center,
+              child: Container(
+                width: 69,
+                color: kleur,
+                alignment: Alignment.center,
+                child: Transform(
+                  transform: skew(5),
+                  alignment: Alignment.center,
+                  child: Text(
+                    act == null ? '' : _letters(act.artist),
+                    style: bc(25, color: letters),
+                  ),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: DqIcon('Pijl_rechts', size: 17, color: Colors.white),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// 'SUB ZERO PROJECT' -> 'SZP' (hoogstens 3 letters).

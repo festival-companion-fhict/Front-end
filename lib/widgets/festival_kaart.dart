@@ -268,13 +268,40 @@ Color stageKleur(String naam) {
 
 /// Staat deze stage op de kaart? (Zo niet, dan kan ROUTE niet.)
 bool opKaart(String naam) => kaartStages.any((s) => s.naam == naam);
+
+/// Bij welke stage sta je? De stage die het dichtst bij [plek] ligt.
+/// Geen locatie? Dan RED STAGE.
+String stageBij(Offset? plek) {
+  if (plek == null) return 'RED STAGE';
+  return kaartStages
+      .reduce(
+        (a, b) =>
+            (a.vak.center - plek).distance <= (b.vak.center - plek).distance
+            ? a
+            : b,
+      )
+      .naam;
+}
+
+/// Het dichtstbijzijnde punt van een soort (bijv. 'WATER') vanaf [plek].
+KaartPunt? dichtstbijzijnde(String soort, Offset plek) {
+  KaartPunt? beste;
+  for (final p in kaartPunten.where((p) => p.soort == soort)) {
+    if (beste == null ||
+        (p.plek - plek).distance < (beste.plek - plek).distance) {
+      beste = p;
+    }
+  }
+  return beste;
+}
+
 /// Kleur en pictogram per soort punt.
 const puntStijl = {
   'ETEN': (DQ.yellow, 'Eten', 'ETEN'),
   'DRINKEN': (DQ.orange, 'Drinken', 'BAR'),
   'WATER': (DQ.cyan, 'Waterpunt', 'WATERPUNT'),
   'WC': (DQ.lime, 'Wc', 'TOILET'),
-  'EHBO': (Colors.white, 'EHBO', 'EHBO'),
+  'EHBO': (DQ.fuchsia, 'EHBO', 'EHBO'),
 };
 
 /// Alle filterknoppen van de kaart (standaard staan ze allemaal aan).
@@ -295,9 +322,13 @@ class FestivalKaart extends StatelessWidget {
     this.onSelect,
     this.userMapPoint,
     this.route,
+    this.onRoute,
   });
 
   final LoopRoute? route; // looproute over de paden (of null)
+  /// ROUTE-knop in het info-scherm: naam en plek van het doel.
+  final void Function(String naam, Offset plek)? onRoute;
+
   /// Welke categorieën aan staan (elke knop zet zijn eigen categorie aan/uit).
   final Set<String> filters;
   final String selected; // welke stage geselecteerd is
@@ -332,9 +363,10 @@ class FestivalKaart extends StatelessWidget {
                 ),
 
               // Stages: onzichtbare knoppen boven elke stage (STAGES aan)
-              for (final s in filters.contains('STAGES')
-                  ? kaartStages
-                  : const <KaartStage>[])
+              for (final s
+                  in filters.contains('STAGES')
+                      ? kaartStages
+                      : const <KaartStage>[])
                 Positioned(
                   left: s.vak.left * sx,
                   top: s.vak.top * sy,
@@ -343,18 +375,15 @@ class FestivalKaart extends StatelessWidget {
                   child: Tap(
                     onTap: () {
                       onSelect?.call(s.naam);
-                      toonStageInfo(context, s, lopen: _afstand(s.vak.center));
+                      toonStageInfo(
+                        context,
+                        s,
+                        lopen: _afstand(s.vak.center),
+                        onRoute: onRoute,
+                      );
                     },
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: selected == s.naam
-                              ? Colors.white
-                              : Colors.transparent,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
+                    // Onzichtbaar vlak (geen witte rand meer)
+                    child: const SizedBox.expand(),
                   ),
                 ),
 
@@ -391,8 +420,12 @@ class FestivalKaart extends StatelessWidget {
                   child: Opacity(
                     opacity: 1,
                     child: Tap(
-                      onTap: () =>
-                          toonPuntInfo(context, p, lopen: _afstand(p.plek)),
+                      onTap: () => toonPuntInfo(
+                        context,
+                        p,
+                        lopen: _afstand(p.plek),
+                        onRoute: onRoute,
+                      ),
                       child: Container(
                         width: 12,
                         height: 12,
@@ -524,7 +557,12 @@ Offset? vriendOpKaart(CrewMember lid) {
 //  INFO-SCHERMEN die omhoog schuiven
 // ─────────────────────────────────────────────────────────────
 
-void toonStageInfo(BuildContext context, KaartStage s, {String? lopen}) {
+void toonStageInfo(
+  BuildContext context,
+  KaartStage s, {
+  String? lopen,
+  void Function(String naam, Offset plek)? onRoute,
+}) {
   // Wie speelt er nu en daarna op deze stage? Uit de echte line-up.
   // (Is de line-up er niet, dan de vaste tekst uit kaartStages.)
   final vandaag = lineup
@@ -541,10 +579,7 @@ void toonStageInfo(BuildContext context, KaartStage s, {String? lopen}) {
     kicker: t('STAGE'),
     titel: s.naam,
     blokken: [
-      (
-        t('LIVE NU'),
-        heeftLineup ? (live?.artist ?? '–') : s.nu,
-      ),
+      (t('LIVE NU'), heeftLineup ? (live?.artist ?? '–') : s.nu),
       (
         t('DAARNA'),
         heeftLineup
@@ -557,10 +592,16 @@ void toonStageInfo(BuildContext context, KaartStage s, {String? lopen}) {
       // Looptijd alleen met je echte locatie (anders klopt hij nooit)
       ('Navigatie', t('LOPEN'), lopen ?? t('ZET JE LOCATIE AAN')),
     ],
+    onRoute: onRoute == null ? null : () => onRoute(s.naam, s.vak.center),
   );
 }
 
-void toonPuntInfo(BuildContext context, KaartPunt p, {String? lopen}) {
+void toonPuntInfo(
+  BuildContext context,
+  KaartPunt p, {
+  String? lopen,
+  void Function(String naam, Offset plek)? onRoute,
+}) {
   final stijl = puntStijl[p.soort]!;
   _toonInfo(
     context,
@@ -572,6 +613,7 @@ void toonPuntInfo(BuildContext context, KaartPunt p, {String? lopen}) {
       // Looptijd alleen met je echte locatie (anders klopt hij nooit)
       ('Navigatie', t('LOPEN'), lopen ?? t('ZET JE LOCATIE AAN')),
     ],
+    onRoute: onRoute == null ? null : () => onRoute(p.titel, p.plek),
   );
 }
 
@@ -583,7 +625,10 @@ void _toonInfo(
   String? tekst,
   List<(String, String)> blokken = const [],
   List<(String, String, String)> regels = const [],
+  VoidCallback? onRoute, // null = geen ROUTE-knop
 }) {
+  // Tekst op de gekleurde knop: donker op lichte kleuren, wit op donkere
+  final knopTekst = kleur.computeLuminance() > 0.4 ? DQ.dark : Colors.white;
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: DQ.dark,
@@ -680,22 +725,59 @@ void _toonInfo(
                     ),
                   ),
                 const SizedBox(height: 16),
-                Tap(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    height: 50,
-                    color: kleur,
-                    alignment: Alignment.center,
-                    child: Text(
-                      t('SLUITEN'),
-                      style: inter(
-                        10,
-                        color: kleur.computeLuminance() > 0.4
-                            ? DQ.dark
-                            : Colors.white,
+                Row(
+                  children: [
+                    // ROUTE: info dicht en de route op de kaart
+                    if (onRoute != null) ...[
+                      Expanded(
+                        child: Tap(
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            onRoute();
+                          },
+                          child: Container(
+                            height: 50,
+                            color: kleur,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Picto('Navigatie', size: 16, color: knopTekst),
+                                const SizedBox(width: 8),
+                                Text(
+                                  t('ROUTE'),
+                                  style: inter(10, color: knopTekst),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Tap(
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          height: 50,
+                          alignment: Alignment.center,
+                          // Met ROUTE ernaast is SLUITEN de rustige knop
+                          decoration: BoxDecoration(
+                            color: onRoute == null ? kleur : DQ.dark,
+                            border: Border.all(
+                              color: onRoute == null ? kleur : DQ.line2,
+                            ),
+                          ),
+                          child: Text(
+                            t('SLUITEN'),
+                            style: inter(
+                              10,
+                              color: onRoute == null ? knopTekst : Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),

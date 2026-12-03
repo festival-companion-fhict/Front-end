@@ -82,19 +82,42 @@ class FestivalTijd {
       ((nu - begin(act)) / (eind(act) - begin(act))).clamp(0.0, 1.0);
 
   /// Wie speelt er nu? Jouw bewaarde acts (♡) eerst.
-  static Act? nuLive() => _eerste(
-    lineup.where((a) => a.dag == vandaag && isLive(a)),
-  );
+  static Act? nuLive() =>
+      _eerste(lineup.where((a) => a.dag == vandaag && isLive(a)));
 
   /// Wie komt hierna? Jouw bewaarde acts (♡) eerst, anders de eerstvolgende.
   static Act? hierna() => _eerste(
     lineup.where((a) => a.dag == vandaag && status(a) == ActStatus.straks),
   );
 
+  /// Je eerstvolgende bewaarde act (♡) van vandaag, of null.
+  static Act? volgendeFavoriet() => _vroegste(
+    lineup.where(
+      (a) =>
+          a.dag == vandaag &&
+          status(a) == ActStatus.straks &&
+          Instellingen.bewaard.contains(a.sleutel),
+    ),
+  );
+
+  /// Wie komt hierna op deze stage (bijv. 'RED STAGE')?
+  static Act? hiernaOp(String stage) => _vroegste(
+    lineup.where(
+      (a) =>
+          a.dag == vandaag &&
+          a.kaartNaam == stage &&
+          status(a) == ActStatus.straks,
+    ),
+  );
+
+  static Act? _vroegste(Iterable<Act> acts) {
+    if (acts.isEmpty) return null;
+    return acts.reduce((a, b) => begin(a) <= begin(b) ? a : b);
+  }
+
   static Act? _eerste(Iterable<Act> acts) {
     if (acts.isEmpty) return null;
-    final lijst = acts.toList()
-      ..sort((a, b) => begin(a).compareTo(begin(b)));
+    final lijst = acts.toList()..sort((a, b) => begin(a).compareTo(begin(b)));
     for (final act in lijst) {
       if (Instellingen.bewaard.contains(act.sleutel)) return act;
     }

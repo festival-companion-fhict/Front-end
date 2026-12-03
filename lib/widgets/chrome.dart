@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
 import '../data/profielfoto.dart';
+import '../data/stage_status.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import 'common.dart';
@@ -264,7 +265,12 @@ class _LiveStripState extends State<LiveStrip> {
           const SizedBox(width: 10),
           divider(),
           const SizedBox(width: 10),
-          Text(t('RED: ZEER DRUK'), style: inter(7, color: DQ.dark)),
+          // Drukte van de stage waar je bent, bijv. 'RED: ZEER DRUK'
+          Text(
+            '${jouwStage().replaceAll(' STAGE', '')}: '
+            '${t(stageDrukte(jouwStage()))}',
+            style: inter(7, color: DQ.dark),
+          ),
           const Spacer(),
           divider(),
           const SizedBox(width: 10),

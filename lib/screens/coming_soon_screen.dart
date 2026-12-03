@@ -28,6 +28,9 @@ class ComingSoonScreen extends StatefulWidget {
 }
 
 class _ComingSoonScreenState extends State<ComingSoonScreen> {
+  // Staat de melding onderin open? (Met het kruisje of omlaag vegen: weg)
+  bool _meldingOpen = true;
+
   @override
   Widget build(BuildContext context) {
     final festival = widget.festival;
@@ -52,114 +55,201 @@ class _ComingSoonScreenState extends State<ComingSoonScreen> {
           ),
           // 2. Licht waas: je ziet de pagina goed, maar hij is nog niet 'aan'
           const ColoredBox(color: Color(0x3307060B)),
-          // 4. De melding als FestiBestie-paneel onderin (niet wazig)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Color(0xF707060B),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                boxShadow: [
-                  BoxShadow(color: Color(0x99000000), blurRadius: 30),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Regenboogstreep van de pas
-                  Container(
-                    height: 4,
-                    decoration: const BoxDecoration(gradient: FB.holo),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(20, 18, 20, pad.bottom + 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+          // 4. De melding als FestiBestie-paneel onderin (niet wazig).
+          // Weg? Dan een klein knopje om hem terug te halen.
+          if (!_meldingOpen)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: pad.bottom + 16,
+              child: Center(
+                child: Tap(
+                  onTap: () => setState(() => _meldingOpen = true),
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xF707060B),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0x33FFFFFF)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          children: [
-                            if (festival.logo != null) ...[
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: Image.asset(festival.logo!, height: 46),
-                              ),
-                              const SizedBox(width: 12),
-                            ],
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        LucideIcons.clock,
-                                        size: 12,
-                                        color: FB.lime,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'COMING SOON',
-                                        style: fbTekst(
-                                          10,
-                                          dik: true,
-                                          spacing: 2,
-                                          color: FB.lime,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      festival.naam,
-                                      style: fbKop(20),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
+                        const Icon(LucideIcons.clock, size: 13, color: FB.lime),
+                        const SizedBox(width: 6),
                         Text(
-                          t(
-                            'Dit festival komt binnenkort naar FestiBestie.',
+                          'COMING SOON',
+                          style: fbTekst(
+                            10,
+                            dik: true,
+                            spacing: 2,
+                            color: FB.lime,
                           ),
-                          style: fbTekst(13, color: const Color(0xFFB9B3CC)),
                         ),
-                        const SizedBox(height: 16),
-                        const SizedBox(height: 6),
-                        // Tweede knop: terug
-                        Tap(
-                          onTap: widget.onTerug,
-                          child: SizedBox(
-                            height: 44,
-                            child: Center(
-                              child: Text(
-                                '${t('TERUG NAAR')} $terugNaar',
-                                style: fbTekst(
-                                  12,
-                                  dik: true,
-                                  spacing: 2,
-                                  color: FB.grijs,
-                                ),
-                              ),
-                            ),
-                          ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          LucideIcons.chevronUp,
+                          size: 14,
+                          color: FB.grijs,
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          if (_meldingOpen)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: GestureDetector(
+                // Omlaag vegen = melding weg
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) > 150) {
+                    setState(() => _meldingOpen = false);
+                  }
+                },
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Color(0xF707060B),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
+                    boxShadow: [
+                      BoxShadow(color: Color(0x99000000), blurRadius: 30),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Regenboogstreep van de pas
+                      Container(
+                        height: 4,
+                        decoration: const BoxDecoration(gradient: FB.holo),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          18,
+                          20,
+                          pad.bottom + 8,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                if (festival.logo != null) ...[
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.asset(
+                                      festival.logo!,
+                                      height: 46,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                ],
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            LucideIcons.clock,
+                                            size: 12,
+                                            color: FB.lime,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'COMING SOON',
+                                            style: fbTekst(
+                                              10,
+                                              dik: true,
+                                              spacing: 2,
+                                              color: FB.lime,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          festival.naam,
+                                          style: fbKop(20),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                // Kruisje: melding weg
+                                Tap(
+                                  onTap: () =>
+                                      setState(() => _meldingOpen = false),
+                                  child: Container(
+                                    width: 36,
+                                    height: 36,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0x33FFFFFF),
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      LucideIcons.x,
+                                      size: 16,
+                                      color: FB.grijs,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              t(
+                                'Dit festival komt binnenkort naar FestiBestie.',
+                              ),
+                              style: fbTekst(
+                                13,
+                                color: const Color(0xFFB9B3CC),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            const SizedBox(height: 6),
+                            // Tweede knop: terug
+                            Tap(
+                              onTap: widget.onTerug,
+                              child: SizedBox(
+                                height: 44,
+                                child: Center(
+                                  child: Text(
+                                    '${t('TERUG NAAR')} $terugNaar',
+                                    style: fbTekst(
+                                      12,
+                                      dik: true,
+                                      spacing: 2,
+                                      color: FB.grijs,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

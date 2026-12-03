@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../app_shell.dart';
 import '../data/looproute.dart';
 import '../data/map_coordinates.dart';
+import '../data/stage_status.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
@@ -26,6 +27,10 @@ String kaartStartSelectie = '';
 
 /// Moet de looproute meteen aan staan als de kaart opent?
 bool kaartStartRoute = false;
+
+/// Route naar het dichtstbijzijnde punt van deze soort ('WATER', 'WC' of
+/// 'EHBO'), bijv. vanaf de NEAR YOU-knoppen op home.
+String kaartStartSoort = '';
 
 /// Scherm 3: GROUND MAP – plattegrond van het terrein.
 class MapScreen extends StatefulWidget {
@@ -56,8 +61,11 @@ class _MapScreenState extends State<MapScreen> {
 
   // Looproute
   bool _routeAan = false;
+  String _routeNaam = ''; // naar welke stage of welk punt
+  Offset? _routePlek; // waar dat is (null = zoek de stage op naam)
+  String? _zoekSoort; // of: naar het dichtstbijzijnde punt van deze soort
   LoopRoute? _route;
-  (Offset, String)? _routeVoor; // voor welke plek + stage _route berekend is
+  (Offset, String)? _routeVoor; // voor welke plek + doel _route berekend is
 
   @override
   void initState() {
@@ -69,11 +77,23 @@ class _MapScreenState extends State<MapScreen> {
         ..clear()
         ..addAll({'STAGES', kaartStartFilter});
     }
-    if (kaartStartSelectie.isNotEmpty) _selected = kaartStartSelectie;
-    final routeMeteen = kaartStartRoute;
+    if (kaartStartSelectie.isNotEmpty) {
+      _selected = kaartStartSelectie;
+      _routeNaam = kaartStartSelectie;
+    }
+    var routeMeteen = kaartStartRoute;
+    // Vanaf NEAR YOU: route naar het dichtstbijzijnde water/wc/EHBO
+    if (kaartStartSoort.isNotEmpty) {
+      _zoekSoort = kaartStartSoort;
+      if (alleKaartFilters.contains(kaartStartSoort)) {
+        _filters.add(kaartStartSoort);
+      }
+      routeMeteen = true;
+    }
     kaartStartFilter = '';
     kaartStartSelectie = '';
     kaartStartRoute = false;
+    kaartStartSoort = '';
     // Paden inlezen voor de looproute
     Looproute.laad().then((_) {
       if (mounted) setState(() {});
@@ -83,21 +103,54 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  /// GO: route aan (en locatie volgen als dat nog niet aan staat).
+  /// ROUTE: route aan (en locatie volgen als dat nog niet aan staat).
   Future<void> _startRoute() async {
-    if (_routeAan) {
-      setState(() => _routeAan = false);
-      return;
-    }
     setState(() => _routeAan = true);
     final ik = _userMapPoint;
     if (ik != null) {
       _gecentreerd = true;
       _centreerOp(ik);
     } else {
+      // Nog geen locatie: laat alvast zien waar je heen gaat
       _gecentreerd = false;
+      if (_doel case (_, final plek)) _centreerOp(plek);
     }
     if (_locationSubscription == null) await _startLocationTracking();
+  }
+
+  /// ROUTE-knop in het info-scherm van een stage of punt.
+  void _routeNaar(String naam, Offset plek) {
+    setState(() {
+      _selected = naam;
+      _routeNaam = naam;
+      _routePlek = plek;
+      _zoekSoort = null;
+    });
+    _startRoute();
+  }
+
+  void _stopRoute() => setState(() {
+    _routeAan = false;
+    _zoekSoort = null;
+  });
+
+  /// Waar gaat de route heen? (naam, plek op de kaart)
+  (String, Offset)? get _doel {
+    final soort = _zoekSoort;
+    if (soort != null) {
+      // Dichtstbij jou, of (zonder locatie) dichtstbij de stage waar je bent
+      final vanaf =
+          _userMapPoint ??
+          kaartStages
+              .firstWhere((s) => s.naam == stageBij(laatsteKaartPlek))
+              .vak
+              .center;
+      final p = dichtstbijzijnde(soort, vanaf);
+      return p == null ? null : (p.titel, p.plek);
+    }
+    if (_routePlek case final plek?) return (_routeNaam, plek);
+    final stage = kaartStages.where((s) => s.naam == _routeNaam).firstOrNull;
+    return stage == null ? null : (stage.naam, stage.vak.center);
   }
 
   Size _venster = Size.zero; // hoe groot het kaartvak op het scherm is
@@ -138,15 +191,17 @@ class _MapScreenState extends State<MapScreen> {
     _centreerOp(kaartPunt, zoom: nieuw);
   }
 
-  /// De route van jouw plek naar de gekozen stage, over de paden.
-  /// Wordt alleen opnieuw berekend als je locatie of je keuze verandert.
+  /// De route van jouw plek naar het doel, over de paden.
+  /// Wordt alleen opnieuw berekend als je locatie of het doel verandert.
   LoopRoute? get _huidigeRoute {
     final ik = _userMapPoint;
-    if (!_routeAan || ik == null || !Looproute.klaar) return null;
-    if (_routeVoor != (ik, _selected)) {
-      final doel = kaartStages.where((s) => s.naam == _selected).firstOrNull;
-      _route = doel == null ? null : Looproute.bereken(ik, doel.vak.center);
-      _routeVoor = (ik, _selected);
+    final doel = _doel;
+    if (!_routeAan || ik == null || doel == null || !Looproute.klaar) {
+      return null;
+    }
+    if (_routeVoor != (ik, doel.$1)) {
+      _route = Looproute.bereken(ik, doel.$2);
+      _routeVoor = (ik, doel.$1);
     }
     return _route;
   }
@@ -154,6 +209,7 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     unawaited(_locationSubscription?.cancel());
+    _meldingTimer?.cancel();
     _kaartZoom.dispose();
     super.dispose();
   }
@@ -247,6 +303,7 @@ class _MapScreenState extends State<MapScreen> {
                 position.longitude,
               );
               if (!mounted) return;
+              if (point != null) laatsteKaartPlek = point;
               // Eerste keer je locatie met de route aan: kaart naar jou toe
               if (point != null && _routeAan && !_gecentreerd) {
                 _gecentreerd = true;
@@ -316,120 +373,178 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
-  Widget _locationControls() {
-    final tracking = _locationSubscription != null;
-    final statusMessage =
-        _locationMessage ??
-        (_userMapPoint == null ? null : 'Je locatie wordt live bijgewerkt.');
+  // Rustige knoppen op de kaart: donker vlak, dunne grijze rand
+  static const _vlak = Color(0xD90B0B0B);
+  static const _rand = Color(0xFF2E2E2E);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Tap(
-          onTap: _requestingLocation ? null : _toggleLocationTracking,
-          child: Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: tracking ? DQ.red : const Color(0xE60B0B0B),
-              border: Border.all(color: tracking ? DQ.red : DQ.line2),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_requestingLocation)
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: DQ.paper,
-                    ),
-                  )
-                else
-                  Icon(
-                    tracking ? Icons.location_off : Icons.my_location,
-                    size: 16,
-                    color: DQ.paper,
+  /// Locatieknop: grijs = uit, lime = aan (met hoe nauwkeurig eronder).
+  Widget _locatieKnop() {
+    final aan = _locationSubscription != null;
+    return Tooltip(
+      message: t(aan ? 'STOP LOCATIEVOLGEN' : 'VOLG MIJN LOCATIE'),
+      child: Tap(
+        onTap: _requestingLocation ? null : _toggleLocationTracking,
+        child: Container(
+          width: 40,
+          height: aan && _locationAccuracy != null ? 46 : 40,
+          decoration: BoxDecoration(
+            color: _vlak,
+            border: Border.all(color: _rand),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_requestingLocation)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: DQ.muted,
                   ),
-                const SizedBox(width: 8),
-                Text(
-                  t(
-                    _requestingLocation
-                        ? 'LOCATIE OPHALEN...'
-                        : tracking
-                        ? 'STOP LOCATIEVOLGEN'
-                        : 'VOLG MIJN LOCATIE',
-                  ),
-                  style: inter(9, weight: FontWeight.w800, color: DQ.paper),
+                )
+              else
+                Icon(
+                  LucideIcons.locateFixed,
+                  size: 16,
+                  color: aan ? DQ.lime : DQ.muted,
                 ),
-                // Hoe nauwkeurig je locatie is, klein ernaast
-                if (tracking && _locationAccuracy != null) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    '±${_locationAccuracy!.round()} M',
-                    style: inter(8, color: DQ.paper),
-                  ),
-                ],
+              if (aan && _locationAccuracy != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  '±${_locationAccuracy!.round()} M',
+                  style: inter(5.5, color: DQ.muted),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Route linksboven: doel, meters en minuten, en een kruisje om te stoppen.
+  Widget _routeLabel() {
+    final r = _huidigeRoute;
+    final naam = _doel?.$1 ?? _routeNaam;
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.only(left: 10),
+      decoration: BoxDecoration(
+        color: _vlak,
+        border: Border.all(color: _rand),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(LucideIcons.navigation, size: 12, color: DQ.lime),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  naam,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: bc(14, color: Colors.white, height: 1),
+                ),
+                Text(
+                  r == null
+                      ? t('WACHTEN OP JE LOCATIE...')
+                      : '${r.afstandTekst} · ${r.minuten} MIN',
+                  style: inter(6, color: DQ.muted),
+                ),
               ],
             ),
           ),
-        ),
-        // Melding: alleen bij iets belangrijks (niet bij elke GPS-update),
-        // en hij ligt over de kaart heen, dus de kaart springt niet.
-        if (statusMessage != null &&
-            (_locationSettingsTarget != null ||
-                _userMapPoint == null ||
-                _locationMessage != null)) ...[
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            color: const Color(0xE60B0B0B),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      _locationSettingsTarget == null
-                          ? Icons.my_location
-                          : Icons.info_outline,
-                      size: 14,
-                      color: _locationSettingsTarget == null
-                          ? DQ.lime
-                          : DQ.yellow,
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        t(statusMessage),
-                        style: inter(9, color: DQ.paper),
-                      ),
-                    ),
-                  ],
+          const SizedBox(width: 6),
+          Tooltip(
+            message: t('STOP ROUTE'),
+            child: Tap(
+              onTap: _stopRoute,
+              child: Container(
+                width: 34,
+                height: 38,
+                decoration: const BoxDecoration(
+                  border: Border(left: BorderSide(color: _rand)),
                 ),
-                if (_locationSettingsTarget != null)
-                  TextButton(
-                    onPressed: _openLocationSettings,
-                    style: TextButton.styleFrom(
-                      foregroundColor: DQ.red,
-                      padding: EdgeInsets.zero,
-                      alignment: Alignment.centerLeft,
-                    ),
-                    child: Text(
-                      t(
-                        _locationSettingsTarget == _LocationSettingsTarget.app
-                            ? 'APP-INSTELLINGEN OPENEN'
-                            : 'LOCATIE-INSTELLINGEN OPENEN',
-                      ),
-                      style: inter(8, weight: FontWeight.w800, color: DQ.red),
-                    ),
-                  ),
-              ],
+                child: const Icon(LucideIcons.x, size: 14, color: DQ.muted),
+              ),
             ),
           ),
         ],
-      ],
+      ),
+    );
+  }
+
+  // Meldingen linksonder: verdwijnen na 3 seconden, behalve als je iets
+  // moet doen (locatie aanzetten in de instellingen).
+  String? _getoondeMelding;
+  String? _laatsteMelding;
+  Timer? _meldingTimer;
+
+  void _volgMelding() {
+    final melding = _locationMessage;
+    if (melding == _laatsteMelding) return;
+    _laatsteMelding = melding;
+    _meldingTimer?.cancel();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _getoondeMelding = melding);
+      if (melding != null) {
+        _meldingTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _getoondeMelding = null);
+        });
+      }
+    });
+  }
+
+  Widget? _melding() {
+    final blijft = _locationSettingsTarget != null;
+    final tekst = blijft ? _locationMessage : _getoondeMelding;
+    if (tekst == null) return null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: _vlak,
+        border: Border.all(color: _rand),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(LucideIcons.info, size: 12, color: DQ.muted),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(t(tekst), style: inter(7, color: DQ.paper)),
+              ),
+            ],
+          ),
+          if (blijft)
+            TextButton(
+              onPressed: _openLocationSettings,
+              style: TextButton.styleFrom(
+                foregroundColor: DQ.lime,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 30),
+                alignment: Alignment.centerLeft,
+              ),
+              child: Text(
+                t(
+                  _locationSettingsTarget == _LocationSettingsTarget.app
+                      ? 'APP-INSTELLINGEN OPENEN'
+                      : 'LOCATIE-INSTELLINGEN OPENEN',
+                ),
+                style: inter(7, weight: FontWeight.w800, color: DQ.lime),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -444,6 +559,7 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _volgMelding();
     // Geen pagina die op en neer scrolt: de kaart vult het scherm.
     // Zo schudt er niks als je de kaart verschuift of je locatie bijwerkt.
     return Column(
@@ -470,8 +586,8 @@ class _MapScreenState extends State<MapScreen> {
                           // Nog een keer tikken = filter uit (alles zien)
                           onTap: () => setState(
                             () => _filters.contains(name)
-                              ? _filters.remove(name)
-                              : _filters.add(name),
+                                ? _filters.remove(name)
+                                : _filters.add(name),
                           ),
                           child: Container(
                             height: 34,
@@ -481,7 +597,9 @@ class _MapScreenState extends State<MapScreen> {
                                   ? DQ.paper
                                   : const Color(0xFF121212),
                               border: Border.all(
-                                color: _filters.contains(name) ? DQ.paper : DQ.line2,
+                                color: _filters.contains(name)
+                                    ? DQ.paper
+                                    : DQ.line2,
                               ),
                             ),
                             child: Row(
@@ -489,7 +607,9 @@ class _MapScreenState extends State<MapScreen> {
                                 DqIcon(
                                   icon,
                                   size: 14,
-                                  color: _filters.contains(name) ? DQ.dark : DQ.muted,
+                                  color: _filters.contains(name)
+                                      ? DQ.dark
+                                      : DQ.muted,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
@@ -497,7 +617,9 @@ class _MapScreenState extends State<MapScreen> {
                                   style: inter(
                                     8,
                                     weight: FontWeight.w800,
-                                    color: _filters.contains(name) ? DQ.dark : DQ.muted,
+                                    color: _filters.contains(name)
+                                        ? DQ.dark
+                                        : DQ.muted,
                                   ),
                                 ),
                               ],
@@ -532,12 +654,14 @@ class _MapScreenState extends State<MapScreen> {
               if (!_beginGezet) {
                 _beginGezet = true;
                 // Bij openen: midden van de kaart in beeld
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _centreerOp(
+                // (Niet als er al een route aan staat: die zet de kaart zelf)
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (_routeAan) return;
+                  _centreerOp(
                     const Offset(festivalMapWidth / 2, festivalMapHeight / 2),
                     zoom: 1,
-                  ),
-                );
+                  );
+                });
               }
               return Stack(
                 children: [
@@ -558,29 +682,24 @@ class _MapScreenState extends State<MapScreen> {
                                 setState(() => _selected = stage),
                             userMapPoint: _userMapPoint,
                             route: _huidigeRoute,
+                            onRoute: _routeNaar,
                           ),
                         ),
                       ),
                     ),
                   ),
-                  // Locatieknop en meldingen liggen óp de kaart
+                  // Rechtsboven: locatie en zoomen in één rustige kolom
                   Positioned(
-                    left: 10,
                     right: 10,
                     top: 10,
-                    child: _locationControls(),
-                  ),
-                  // Inzoomen en uitzoomen met knoppen (makkelijker dan knijpen)
-                  Positioned(
-                    right: 10,
-                    top: 60,
                     child: Column(
                       children: [
+                        _locatieKnop(),
+                        const SizedBox(height: 6),
                         _ZoomKnop(
                           icoon: LucideIcons.plus,
                           onTap: () => _zoom(1.5),
                         ),
-                        const SizedBox(height: 6),
                         _ZoomKnop(
                           icoon: LucideIcons.minus,
                           onTap: () => _zoom(1 / 1.5),
@@ -588,24 +707,26 @@ class _MapScreenState extends State<MapScreen> {
                       ],
                     ),
                   ),
-                  // Bestemming + GO onderin, boven de SOS-knop.
-                  // Met het kruisje haal je hem weg; tik een stage aan
-                  // en hij komt terug.
-                  if (_selected.isNotEmpty)
+                  // Linksboven: de route (alleen als die aan staat)
+                  if (_routeAan)
                     Positioned(
                       left: 10,
-                      right: 10,
-                      bottom: 72,
-                      child: _MapSheet(
-                        selected: _selected,
-                        routeAan: _routeAan,
-                        route: _huidigeRoute,
-                        heeftLocatie: _userMapPoint != null,
-                        onGo: _startRoute,
-                        onSluit: () => setState(() {
-                          _selected = '';
-                          _routeAan = false;
-                        }),
+                      right: 60,
+                      top: 10,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _routeLabel(),
+                      ),
+                    ),
+                  // Linksonder: melding (naast de SOS-knop)
+                  if (_melding() case final melding?)
+                    Positioned(
+                      left: 10,
+                      right: 140,
+                      bottom: 14,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: melding,
                       ),
                     ),
                 ],
@@ -964,138 +1085,6 @@ class _CrewDot extends StatelessWidget {
   );
 }
 
-class _MapSheet extends StatelessWidget {
-  const _MapSheet({
-    required this.selected,
-    required this.onGo,
-    required this.routeAan,
-    required this.route,
-    required this.heeftLocatie,
-    required this.onSluit,
-  });
-
-  final String selected;
-  final VoidCallback onGo;
-  final VoidCallback onSluit; // kruisje: balk weg
-  final bool routeAan;
-  final LoopRoute? route;
-  final bool heeftLocatie;
-
-  /// Bijv. '420 M · 6 MIN LOPEN'.
-  String get _routeTekst {
-    final r = route;
-    if (r != null) return '${r.afstandTekst} · ${r.minuten} ${t('MIN LOPEN')}';
-    if (routeAan && !heeftLocatie) return t('WACHTEN OP JE LOCATIE...');
-    return t('TIK OP GO VOOR DE ROUTE');
-  }
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      _blok(),
-      // Kruisje rechtsboven: balk sluiten
-      Positioned(
-        right: -8,
-        top: -8,
-        child: Tap(
-          onTap: onSluit,
-          child: Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: DQ.dark,
-              border: Border.all(color: DQ.line2),
-            ),
-            child: const Icon(LucideIcons.x, size: 16, color: Colors.white),
-          ),
-        ),
-      ),
-    ],
-  );
-
-  Widget _blok() => Container(
-    color: DQ.paper,
-    padding: const EdgeInsets.all(10),
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(width: 7, color: DQ.red),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'DESTINATION 01',
-                        style: inter(
-                          7,
-                          weight: FontWeight.w800,
-                          spacing: 1.2,
-                          color: DQ.muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  selected,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: bc(22, color: DQ.dark),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    const DqIcon('Stages', size: 13, color: DQ.red),
-                    const SizedBox(width: 3),
-                    Text(
-                      _routeTekst,
-                      style: inter(8, weight: FontWeight.w800, color: DQ.dark),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Center(
-            child: Tap(
-              onTap: onGo,
-              child: Container(
-                width: 54,
-                height: 54,
-                color: routeAan ? DQ.dark : DQ.red,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      routeAan ? LucideIcons.x : LucideIcons.navigation,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      routeAan ? 'STOP' : 'GO',
-                      style: inter(9, color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 /// Vierkante knop om in of uit te zoomen op de kaart.
 class _ZoomKnop extends StatelessWidget {
   const _ZoomKnop({required this.icoon, required this.onTap});
@@ -1110,10 +1099,10 @@ class _ZoomKnop extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: const Color(0xE60B0B0B),
-        border: Border.all(color: DQ.line2),
+        color: _MapScreenState._vlak,
+        border: Border.all(color: _MapScreenState._rand),
       ),
-      child: Icon(icoon, size: 18, color: Colors.white),
+      child: Icon(icoon, size: 16, color: DQ.muted),
     ),
   );
 }

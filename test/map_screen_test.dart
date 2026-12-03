@@ -8,7 +8,7 @@ void main() {
   ) async {
     await tester.pumpWidget(MaterialApp(home: MapScreen(go: (_) {})));
 
-    expect(find.text('VOLG MIJN LOCATIE'), findsOneWidget);
+    expect(find.byTooltip('VOLG MIJN LOCATIE'), findsOneWidget);
     expect(find.byKey(const ValueKey('user-location-marker')), findsNothing);
   });
 }
