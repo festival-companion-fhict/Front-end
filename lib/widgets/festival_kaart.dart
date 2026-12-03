@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/festival_data.dart';
 import '../data/festivaltijd.dart';
+import '../data/festival_locations.dart';
+import '../data/map_coordinates.dart';
 import '../data/looproute.dart';
 import '../data/squad_data.dart';
 import '../data/taal.dart';
@@ -35,15 +37,28 @@ class KaartStage {
   final String lopen; // bijv. '2 MIN'
 }
 
-/// Een punt op de kaart: eten, water, wc of EHBO.
+/// Een locatiepunt op de kaart, afkomstig uit de locaties-API.
 class KaartPunt {
-  const KaartPunt(this.soort, this.plek, this.titel, this.info, this.lopen);
+  const KaartPunt(this.soort, this.plek, this.titel, this.info);
 
-  final String soort; // 'ETEN', 'WATER', 'WC' of 'EHBO'
+  static KaartPunt? vanafLocatie(FestivalLocation locatie) {
+    final plek = latLonNaarKaart(locatie.latitude, locatie.longitude);
+    if (plek == null) return null;
+    final soort = switch (locatie.type) {
+      'FOOD' => 'ETEN',
+      'BAR' => 'DRINKEN',
+      'WATER' => 'WATER',
+      'WC' => 'WC',
+      'MEDICAL' => 'EHBO',
+      _ => 'SERVICE',
+    };
+    return KaartPunt(soort, plek, locatie.name, locatie.description);
+  }
+
+  final String soort; // Genormaliseerde categorie voor kleur/filtering.
   final Offset plek; // midden van het icoontje (x, y)
   final String titel;
   final String info;
-  final String lopen;
 }
 
 // ── STAGES ── (pas hier de namen, artiesten en plekken aan)
@@ -149,108 +164,6 @@ const kaartStages = <KaartStage>[
   ),
 ];
 
-// ── ETEN, WATER, WC, EHBO ── (pas hier de plekken en teksten aan)
-const kaartPunten = <KaartPunt>[
-  KaartPunt(
-    'ETEN',
-    Offset(850, 466),
-    'FOOD COURT NOORD',
-    'Burgers, friet, vega bowls. Open tot 01:00.',
-    '3 MIN',
-  ),
-  KaartPunt(
-    'ETEN',
-    Offset(760, 630),
-    'FOOD COURT GOLD',
-    'Pizza, noodles en snacks. Open tot 01:00.',
-    '4 MIN',
-  ),
-  KaartPunt(
-    'ETEN',
-    Offset(855, 690),
-    'FOOD TRUCKS',
-    'Tacos, wraps en desserts. Open tot 00:00.',
-    '3 MIN',
-  ),
-  KaartPunt(
-    'DRINKEN',
-    Offset(735, 425),
-    'BAR BLUE',
-    'Bier, frisdrank en mixdrankjes. Betalen met munten.',
-    '6 MIN',
-  ),
-  KaartPunt(
-    'DRINKEN',
-    Offset(1160, 560),
-    'BAR RED',
-    'Bier, frisdrank en mixdrankjes. Betalen met munten.',
-    '1 MIN',
-  ),
-  KaartPunt(
-    'DRINKEN',
-    Offset(690, 760),
-    'BAR THEATRE',
-    'Bier, frisdrank en mixdrankjes. Betalen met munten.',
-    '5 MIN',
-  ),
-  KaartPunt(
-    'WATER',
-    Offset(892, 485),
-    'WATERPUNT RED',
-    'Gratis water. Neem je eigen flesje mee.',
-    '2 MIN',
-  ),
-  KaartPunt(
-    'WATER',
-    Offset(718, 600),
-    'WATERPUNT GOLD',
-    'Gratis water. Neem je eigen flesje mee.',
-    '4 MIN',
-  ),
-  KaartPunt(
-    'WATER',
-    Offset(1060, 395),
-    'WATERPUNT PURPLE',
-    'Gratis water. Neem je eigen flesje mee.',
-    '3 MIN',
-  ),
-  KaartPunt(
-    'WC',
-    Offset(690, 525),
-    'TOILETTEN MAGENTA',
-    'Wachttijd ongeveer 5 minuten.',
-    '5 MIN',
-  ),
-  KaartPunt(
-    'WC',
-    Offset(805, 592),
-    'TOILETTEN YELLOW',
-    'Wachttijd ongeveer 8 minuten.',
-    '2 MIN',
-  ),
-  KaartPunt(
-    'WC',
-    Offset(1110, 472),
-    'TOILETTEN RED',
-    'Wachttijd ongeveer 10 minuten.',
-    '1 MIN',
-  ),
-  KaartPunt(
-    'EHBO',
-    Offset(655, 470),
-    'EHBO-POST WEST',
-    'Altijd open. Bij nood: gebruik de SOS-knop.',
-    '6 MIN',
-  ),
-  KaartPunt(
-    'EHBO',
-    Offset(1125, 620),
-    'EHBO-POST RED',
-    'Altijd open. Bij nood: gebruik de SOS-knop.',
-    '1 MIN',
-  ),
-];
-
 /// De kleur van een stage, bijv. stageKleur('RED STAGE') → rood.
 Color stageKleur(String naam) {
   for (final s in kaartStages) {
@@ -284,9 +197,13 @@ String stageBij(Offset? plek) {
 }
 
 /// Het dichtstbijzijnde punt van een soort (bijv. 'WATER') vanaf [plek].
-KaartPunt? dichtstbijzijnde(String soort, Offset plek) {
+KaartPunt? dichtstbijzijnde(
+  String soort,
+  Offset plek, {
+  required List<KaartPunt> punten,
+}) {
   KaartPunt? beste;
-  for (final p in kaartPunten.where((p) => p.soort == soort)) {
+  for (final p in punten.where((p) => p.soort == soort)) {
     if (beste == null ||
         (p.plek - plek).distance < (beste.plek - plek).distance) {
       beste = p;
@@ -302,6 +219,7 @@ const puntStijl = {
   'WATER': (DQ.cyan, 'Waterpunt', 'WATERPUNT'),
   'WC': (DQ.lime, 'Wc', 'TOILET'),
   'EHBO': (DQ.fuchsia, 'EHBO', 'EHBO'),
+  'SERVICE': (DQ.paper, 'Kaart', 'INFO'),
 };
 
 /// Alle filterknoppen van de kaart (standaard staan ze allemaal aan).
@@ -323,6 +241,8 @@ class FestivalKaart extends StatelessWidget {
     this.userMapPoint,
     this.route,
     this.onRoute,
+    this.punten = const [],
+    this.demoLocations = const {},
   });
 
   final LoopRoute? route; // looproute over de paden (of null)
@@ -334,6 +254,8 @@ class FestivalKaart extends StatelessWidget {
   final String selected; // welke stage geselecteerd is
   final ValueChanged<String>? onSelect;
   final Offset? userMapPoint;
+  final List<KaartPunt> punten;
+  final Map<String, KaartPunt> demoLocations;
 
   static const _afbeelding = 'assets/images/Festival kaart naam.png';
   static const _imgW = 1337.0;
@@ -413,7 +335,7 @@ class FestivalKaart extends StatelessWidget {
                   ),
 
               // Eten, water, wc, EHBO
-              for (final p in kaartPunten.where(_zichtbaar))
+              for (final p in punten.where(_zichtbaar))
                 Positioned(
                   left: p.plek.dx * sx - 6,
                   top: p.plek.dy * sy - 6,
@@ -452,13 +374,25 @@ class FestivalKaart extends StatelessWidget {
                     builder: (_, _, _) => Stack(
                       children: [
                         for (final (i, lid) in Squad.leden.indexed)
-                          if (vriendOpKaart(lid) case final plek?)
+                          if (vriendOpKaart(
+                                lid,
+                                punten: punten,
+                                demoLocation: demoLocations[lid.demoId],
+                              )
+                              case final plek?)
                             // Een beetje uit elkaar, zodat ze niet overlappen
                             _crew(
                               (plek.dx + (i % 3 - 1) * 14) * sx,
                               (plek.dy + 12) * sy,
                               lid.initials,
                               lid.color,
+                              name: lid.name,
+                              location:
+                                  demoLocations[lid.demoId]?.titel ??
+                                  lid.location,
+                              key: lid.demoId.isEmpty
+                                  ? null
+                                  : ValueKey('demo-location-${lid.demoId}'),
                             ),
                       ],
                     ),
@@ -520,37 +454,64 @@ class FestivalKaart extends StatelessWidget {
     return '${r.afstandTekst} · ${r.minuten} MIN';
   }
 
-  Widget _crew(double x, double y, String letters, Color kleur) => Positioned(
+  Widget _crew(
+    double x,
+    double y,
+    String letters,
+    Color kleur, {
+    required String name,
+    required String location,
+    Key? key,
+  }) => Positioned(
     left: x - 6,
     top: y - 6,
-    child: Container(
-      width: 12,
-      height: 12,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: kleur,
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 1),
+    child: Tooltip(
+      key: key,
+      message: '$name · $location',
+      child: Container(
+        width: 12,
+        height: 12,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: kleur,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 1),
+        ),
+        child: Text(letters, style: inter(4, color: DQ.dark)),
       ),
-      child: Text(letters, style: inter(4, color: DQ.dark)),
     ),
   );
 }
 
 /// Waar staat deze vriend op de kaart (in pixels van de kaart)?
-/// Nu: bij de plek uit [CrewMember.kaartPlek] (een stage of een punt).
-/// LATER (database): als de vriend een echte locatie heeft, gebruik dan
-/// latLonNaarKaart(lat, lon) uit map_coordinates.dart.
-Offset? vriendOpKaart(CrewMember lid) {
+/// Resolves stored labels against the stages and currently loaded API pins.
+Offset? vriendOpKaart(
+  CrewMember lid, {
+  List<KaartPunt> punten = const [],
+  KaartPunt? demoLocation,
+}) {
+  if (lid.demoId.isNotEmpty && demoLocation != null) {
+    return demoLocation.plek;
+  }
   final naam = lid.kaartPlek;
   if (naam.isEmpty) return null; // verborgen
   for (final s in kaartStages) {
     if (s.naam == naam) return s.vak.center;
   }
-  for (final p in kaartPunten) {
+  for (final p in punten) {
     if (p.titel == naam) return p.plek;
   }
-  return null;
+  final soort = switch (naam) {
+    final value when value.startsWith('FOOD ') => 'ETEN',
+    final value when value.startsWith('BAR ') => 'DRINKEN',
+    final value when value.startsWith('WATERPUNT ') => 'WATER',
+    final value when value.startsWith('TOILETTEN ') => 'WC',
+    final value when value.startsWith('EHBO-POST ') => 'EHBO',
+    _ => null,
+  };
+  return soort == null
+      ? null
+      : punten.where((p) => p.soort == soort).firstOrNull?.plek;
 }
 
 // ─────────────────────────────────────────────────────────────

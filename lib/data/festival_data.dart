@@ -201,6 +201,7 @@ class CrewMember {
     this.color, {
     this.darkText = true,
     this.kaartPlek = '',
+    this.demoId = '',
   });
 
   final String initials;
@@ -209,16 +210,25 @@ class CrewMember {
   final Color color;
   final bool darkText;
   final String kaartPlek; // naam van de plek op de kaart ('' = verborgen)
+  final String demoId; // Leeg voor echte squadleden.
 }
 
 const crew = <CrewMember>[
-  CrewMember('MA', 'MOAAD', 'RED STAGE', DQ.lime, kaartPlek: 'RED STAGE'),
+  CrewMember(
+    'MA',
+    'MOAAD',
+    'RED STAGE',
+    DQ.lime,
+    kaartPlek: 'RED STAGE',
+    demoId: 'demo-moaad',
+  ),
   CrewMember(
     'EM',
     'EMI',
     'FOOD DISTRICT',
     DQ.cyan,
     kaartPlek: 'FOOD COURT NOORD',
+    demoId: 'demo-emi',
   ),
   CrewMember(
     'FH',
@@ -227,13 +237,9 @@ const crew = <CrewMember>[
     DQ.blue,
     darkText: false,
     kaartPlek: 'BLUE STAGE',
+    demoId: 'demo-fabian',
   ),
-  CrewMember(
-    'WD',
-    'WALID',
-    'HIDDEN',
-   Colors.white
-  ),
+  CrewMember('WD', 'WALID', 'HIDDEN', Colors.white, demoId: 'demo-walid'),
 ];
 
 class NewsItem {

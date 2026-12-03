@@ -18,9 +18,9 @@ class CrewScreen extends StatelessWidget {
   final Go go;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: Squad.versie,
-    builder: (context, _, _) =>
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([Squad.versie, Squad.liveLocaties]),
+    builder: (context, _) =>
         Squad.heeftSquad ? _metSquad(context) : _geenSquad(context),
   );
 
@@ -328,7 +328,7 @@ class CrewScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 3),
                               Text(
-                                m.location,
+                                Squad.locatieVan(m),
                                 style: inter(
                                   8,
                                   weight: FontWeight.w800,
@@ -536,7 +536,8 @@ class CrewScreen extends StatelessWidget {
 
   /// Tik op een vriend: mini-profiel met PING en TOON OP KAART.
   void _toonProfiel(BuildContext context, CrewMember m) {
-    final verborgen = m.kaartPlek == '';
+    final locatie = Squad.locatieVan(m);
+    final verborgen = locatie == 'HIDDEN' || locatie.isEmpty;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: DQ.dark,
@@ -613,7 +614,7 @@ class CrewScreen extends StatelessWidget {
                         ),
                         const Spacer(),
                         Text(
-                          verborgen ? t('VERBORGEN') : m.location,
+                          verborgen ? t('VERBORGEN') : locatie,
                           style: bc(16, color: Colors.white),
                         ),
                       ],
@@ -685,7 +686,7 @@ class CrewScreen extends StatelessWidget {
                               ? null
                               : () {
                                   Navigator.of(sheet).pop();
-                                  kaartStartSelectie = m.kaartPlek;
+                                  kaartStartSelectie = locatie;
                                   go(DqPage.map);
                                 },
                           child: Container(

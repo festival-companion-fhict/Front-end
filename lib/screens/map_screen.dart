@@ -7,8 +7,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
+import '../data/festival_locations.dart';
 import '../data/looproute.dart';
 import '../data/map_coordinates.dart';
+import '../data/squad_data.dart';
 import '../data/stage_status.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
@@ -18,6 +20,22 @@ import '../widgets/festival_kaart.dart';
 double _deg(double d) => d * math.pi / 180;
 
 enum _LocationSettingsTarget { device, app }
+
+class _MapSearchResult {
+  const _MapSearchResult({
+    required this.title,
+    required this.subtitle,
+    required this.position,
+    this.stage,
+    this.point,
+  });
+
+  final String title;
+  final String subtitle;
+  final Offset position;
+  final KaartStage? stage;
+  final KaartPunt? point;
+}
 
 /// Met welke categorie de kaart opent (bijv. 'DRUKTE' vanaf HOME).
 String kaartStartFilter = '';
@@ -34,9 +52,10 @@ String kaartStartSoort = '';
 
 /// Scherm 3: GROUND MAP – plattegrond van het terrein.
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, required this.go});
+  const MapScreen({super.key, required this.go, this.loadLocations});
 
   final Go go;
+  final Future<List<FestivalLocation>> Function()? loadLocations;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -52,6 +71,9 @@ class _MapScreenState extends State<MapScreen> {
   String? _locationMessage;
   _LocationSettingsTarget? _locationSettingsTarget;
   bool _requestingLocation = false;
+  List<KaartPunt> _kaartPunten = const [];
+  bool _locatiesLaden = true;
+  String? _locatiesFout;
 
   // Hoe ver de kaart is ingezoomd als je het scherm opent.
   final _kaartZoom = TransformationController(
@@ -70,6 +92,9 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void initState() {
     super.initState();
+    Squad.versie.addListener(_onSquadChanged);
+    Squad.liveLocaties.addListener(_onLiveLocationsChanged);
+    unawaited(_laadLocaties());
     // Komt de gebruiker van een andere pagina (bijv. een artiest)?
     // Van de homepagina via 'drukte'? Dan alleen stages + drukte aan
     if (kaartStartFilter.isNotEmpty) {
@@ -100,6 +125,103 @@ class _MapScreenState extends State<MapScreen> {
     });
     if (routeMeteen) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _startRoute());
+    }
+  }
+
+  Future<void> _laadLocaties() async {
+    setState(() {
+      _locatiesLaden = true;
+      _locatiesFout = null;
+    });
+    try {
+      final load = widget.loadLocations ?? laadFestivalLocaties;
+      final locaties = await load();
+      final punten = locaties
+          .map(KaartPunt.vanafLocatie)
+          .whereType<KaartPunt>()
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        _kaartPunten = punten;
+        _locatiesLaden = false;
+      });
+      _onSquadChanged();
+    } on Object catch (error, stackTrace) {
+      debugPrint('Festival locations failed to load: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() {
+        _locatiesLaden = false;
+        _locatiesFout = 'Locaties konden niet worden geladen: $error';
+      });
+    }
+  }
+
+  void _onSquadChanged() {
+    final hasDemoMembers = Squad.leden.any(
+      (member) => member.demoId.isNotEmpty,
+    );
+    if (hasDemoMembers && _kaartPunten.isNotEmpty) {
+      Squad.volgDemoLocaties(_kaartPunten.map((point) => point.titel));
+    } else {
+      Squad.stopDemoLocatiesVolgen();
+    }
+  }
+
+  void _onLiveLocationsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Map<String, KaartPunt> get _demoLocations {
+    final pointsByTitle = {
+      for (final point in _kaartPunten) point.titel: point,
+    };
+    final locations = <String, KaartPunt>{};
+    for (final entry in Squad.liveLocaties.value.entries) {
+      final point = pointsByTitle[entry.value];
+      if (point != null) locations[entry.key] = point;
+    }
+    return locations;
+  }
+
+  List<_MapSearchResult> get _zoekbarePlekken => [
+    for (final stage in kaartStages)
+      _MapSearchResult(
+        title: stage.naam,
+        subtitle: t('STAGE'),
+        position: stage.vak.center,
+        stage: stage,
+      ),
+    for (final point in _kaartPunten)
+      _MapSearchResult(
+        title: point.titel,
+        subtitle: point.soort,
+        position: point.plek,
+        point: point,
+      ),
+  ];
+
+  void _selecteerZoekresultaat(_MapSearchResult result) {
+    setState(() {
+      _selected = result.title;
+      if (result.stage != null) {
+        _filters.add('STAGES');
+      } else {
+        switch (result.point!.soort) {
+          case 'ETEN':
+            _filters.add('FOOD');
+          case 'WATER':
+            _filters.add('WATER');
+          case 'WC':
+            _filters.add('WC');
+        }
+      }
+    });
+    _centreerOp(result.position, zoom: 2);
+    if (result.stage case final stage?) {
+      toonStageInfo(context, stage, onRoute: _routeNaar);
+    } else {
+      final point = result.point!;
+      toonPuntInfo(context, point, onRoute: _routeNaar);
     }
   }
 
@@ -145,7 +267,7 @@ class _MapScreenState extends State<MapScreen> {
               .firstWhere((s) => s.naam == stageBij(laatsteKaartPlek))
               .vak
               .center;
-      final p = dichtstbijzijnde(soort, vanaf);
+      final p = dichtstbijzijnde(soort, vanaf, punten: _kaartPunten);
       return p == null ? null : (p.titel, p.plek);
     }
     if (_routePlek case final plek?) return (_routeNaam, plek);
@@ -208,6 +330,8 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   void dispose() {
+    Squad.versie.removeListener(_onSquadChanged);
+    Squad.liveLocaties.removeListener(_onLiveLocationsChanged);
     unawaited(_locationSubscription?.cancel());
     _meldingTimer?.cancel();
     _kaartZoom.dispose();
@@ -575,6 +699,110 @@ class _MapScreenState extends State<MapScreen> {
                 title: 'GROUND MAP',
                 titleSize: 34,
               ),
+              const SizedBox(height: 8),
+              Autocomplete<_MapSearchResult>(
+                displayStringForOption: (option) => option.title,
+                optionsBuilder: (value) {
+                  final query = value.text.trim().toLowerCase();
+                  if (query.isEmpty) return const [];
+                  return _zoekbarePlekken
+                      .where((place) {
+                        return place.title.toLowerCase().contains(query) ||
+                            place.subtitle.toLowerCase().contains(query) ||
+                            (place.point?.info.toLowerCase().contains(query) ??
+                                false);
+                      })
+                      .take(8);
+                },
+                onSelected: _selecteerZoekresultaat,
+                fieldViewBuilder:
+                    (context, controller, focusNode, onFieldSubmitted) =>
+                        Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF121212),
+                            border: Border.all(color: DQ.line2),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                LucideIcons.search,
+                                size: 15,
+                                color: DQ.muted,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: controller,
+                                  focusNode: focusNode,
+                                  onSubmitted: (_) => onFieldSubmitted(),
+                                  style: inter(
+                                    10,
+                                    weight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                  cursorColor: DQ.lime,
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    border: InputBorder.none,
+                                    hintText: t('Zoek een plek op de kaart…'),
+                                    hintStyle: inter(
+                                      10,
+                                      color: const Color(0xFF656565),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (controller.text.isNotEmpty)
+                                IconButton(
+                                  tooltip: t('WISSEN'),
+                                  onPressed: controller.clear,
+                                  icon: const Icon(
+                                    LucideIcons.x,
+                                    size: 14,
+                                    color: DQ.muted,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                            ],
+                          ),
+                        ),
+                optionsViewBuilder: (context, onSelected, options) => Align(
+                  alignment: Alignment.topLeft,
+                  child: Material(
+                    color: DQ.ink,
+                    elevation: 8,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: ListView(
+                        padding: EdgeInsets.zero,
+                        shrinkWrap: true,
+                        children: [
+                          for (final option in options)
+                            ListTile(
+                              dense: true,
+                              title: Text(
+                                option.title,
+                                style: inter(
+                                  9,
+                                  weight: FontWeight.w700,
+                                  color: DQ.paper,
+                                ),
+                              ),
+                              subtitle: Text(
+                                option.subtitle,
+                                style: inter(7, color: DQ.muted),
+                              ),
+                              onTap: () => onSelected(option),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -678,6 +906,8 @@ class _MapScreenState extends State<MapScreen> {
                           child: FestivalKaart(
                             filters: _filters,
                             selected: _selected,
+                            punten: _kaartPunten,
+                            demoLocations: _demoLocations,
                             onSelect: (stage) =>
                                 setState(() => _selected = stage),
                             userMapPoint: _userMapPoint,
@@ -688,6 +918,56 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                     ),
                   ),
+                  if (_locatiesLaden || _locatiesFout != null)
+                    Positioned(
+                      left: 10,
+                      top: 10,
+                      right: 60,
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        color: _vlak,
+                        child: Row(
+                          children: [
+                            if (_locatiesLaden)
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: DQ.lime,
+                                ),
+                              )
+                            else
+                              const Icon(
+                                LucideIcons.info,
+                                size: 14,
+                                color: DQ.orange,
+                              ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _locatiesLaden
+                                    ? 'Locaties laden…'
+                                    : _locatiesFout!,
+                                style: inter(7, color: DQ.paper),
+                              ),
+                            ),
+                            if (!_locatiesLaden)
+                              TextButton(
+                                onPressed: _laadLocaties,
+                                child: Text(
+                                  'OPNIEUW',
+                                  style: inter(
+                                    7,
+                                    weight: FontWeight.w800,
+                                    color: DQ.lime,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
                   // Rechtsboven: locatie en zoomen in één rustige kolom
                   Positioned(
                     right: 10,

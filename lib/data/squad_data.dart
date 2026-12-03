@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -40,7 +41,76 @@ class Squad {
   /// Schermen luisteren hiernaar: verandert er iets, dan bouwen ze opnieuw.
   static final ValueNotifier<int> versie = ValueNotifier(0);
 
+  /// Laatst bekende locaties van demoleden, bijgewerkt door de kaart.
+  static final ValueNotifier<Map<String, String>> liveLocaties =
+      ValueNotifier(const {});
+  static Timer? _demoLocatieTimer;
+  static List<String> _demoLocatieOpties = const [];
+
   static String get _ik => Account.email.isEmpty ? 'jij' : Account.email;
+
+  static String locatieVan(CrewMember lid) =>
+      lid.demoId.isEmpty ? lid.location : liveLocaties.value[lid.demoId] ?? lid.location;
+
+  static void werkLiveLocatiesBij(Map<String, String> locaties) {
+    liveLocaties.value = Map.unmodifiable(locaties);
+  }
+
+  static void volgDemoLocaties(Iterable<String> opties) {
+    _demoLocatieOpties = opties.toSet().toList();
+    if (_demoLocatieOpties.isEmpty) {
+      stopDemoLocatiesVolgen();
+      return;
+    }
+
+    _updateDemoLocaties();
+    _demoLocatieTimer ??= Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _updateDemoLocaties(),
+    );
+  }
+
+  static void stopDemoLocatiesVolgen() {
+    _demoLocatieTimer?.cancel();
+    _demoLocatieTimer = null;
+    _demoLocatieOpties = const [];
+    werkLiveLocatiesBij(const {});
+  }
+
+  static void _updateDemoLocaties() {
+    final demoLeden = leden.where((lid) => lid.demoId.isNotEmpty).toList();
+    if (demoLeden.isEmpty) {
+      stopDemoLocatiesVolgen();
+      return;
+    }
+
+    final vorigeLocaties = liveLocaties.value;
+    final nieuweLocaties = <String, String>{};
+    final gebruikteLocaties = <String>{};
+    final random = Random();
+
+    for (final lid in demoLeden) {
+      var opties = _demoLocatieOpties
+          .where(
+            (locatie) =>
+                locatie != vorigeLocaties[lid.demoId] &&
+                !gebruikteLocaties.contains(locatie),
+          )
+          .toList();
+      if (opties.isEmpty) {
+        opties = _demoLocatieOpties
+            .where((locatie) => locatie != vorigeLocaties[lid.demoId])
+            .toList();
+      }
+      if (opties.isEmpty) opties = _demoLocatieOpties;
+
+      final locatie = opties[random.nextInt(opties.length)];
+      nieuweLocaties[lid.demoId] = locatie;
+      gebruikteLocaties.add(locatie);
+    }
+
+    werkLiveLocatiesBij(nieuweLocaties);
+  }
 
   /// Code van jouw squad. null = je zit nog niet in een squad.
   static String? get code {
@@ -58,7 +128,13 @@ class Squad {
     if (mijnCode == null) return const [];
     final anderen = [
       for (final lid in _squads[mijnCode]!)
-        if (lid['email'] != _ik) _alsCrew(lid['naam'] ?? '?'),
+        if (lid['email'] != _ik)
+          _alsCrew(
+            lid['naam'] ?? '?',
+            demoId: lid['email']?.startsWith('test-') == true
+                ? lid['email']!
+                : '',
+          ),
     ];
     // De demo-squad heeft ook de demo-vrienden
     return mijnCode == demoCode ? [...crew, ...anderen] : anderen;
@@ -210,7 +286,7 @@ class Squad {
   }
 
   /// Een lid tonen zoals de demo-vrienden (blokje met letters).
-  static CrewMember _alsCrew(String naam) {
+  static CrewMember _alsCrew(String naam, {String demoId = ''}) {
     const kleuren = [DQ.lime, DQ.cyan, DQ.orange, DQ.fuchsia, DQ.yellow];
     final kleur =
         kleuren[naam.codeUnits.fold(0, (a, b) => a + b) % kleuren.length];
@@ -221,6 +297,7 @@ class Squad {
       'HIDDEN', // locatie komt pas als de database er is
       kleur,
       darkText: kleur != DQ.fuchsia,
+      demoId: demoId,
     );
   }
 }

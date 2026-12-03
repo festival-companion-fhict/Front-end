@@ -100,6 +100,8 @@ const _engels = <String, String>{
   'KIES JE SOUND': 'PICK YOUR SOUND',
   'OVERIG': 'OTHER',
   'Zoek artiest, stage of genre…': 'Search artist, stage or genre…',
+  'Zoek een plek op de kaart…': 'Search for a place on the map…',
+  'WISSEN': 'CLEAR',
   'LIVE NU · 10 MIN VERTRAAGD': 'LIVE NOW · 10 MIN DELAYED',
   'Geen acts gevonden. Kies een andere dag, stage of genre.':
       'No acts found. Pick another day, stage or genre.',
@@ -341,12 +343,9 @@ const _engels = <String, String>{
   'DEMO: TESTVRIEND TOEVOEGEN': 'DEMO: ADD TEST FRIEND',
   'Foto toevoegen lukte niet. Geef de app toegang tot je camera en foto\'s.':
       'Adding a photo failed. Allow the app to use your camera and photos.',
-  'Verstuurd als':
-      'Sent as',
-  'VERSTUUR MELDING':
-      'SEND REPORT',
-  ' · je locatie is meegestuurd':
-      ' · your location was included',
+  'Verstuurd als': 'Sent as',
+  'VERSTUUR MELDING': 'SEND REPORT',
+  ' · je locatie is meegestuurd': ' · your location was included',
   'SQUAD VERLATEN?': "LEAVE SQUAD?",
   'Je ziet je vrienden dan niet meer. Je kunt later opnieuw meedoen met de code.':
       "You won't see your friends anymore. You can rejoin later with the code.",
