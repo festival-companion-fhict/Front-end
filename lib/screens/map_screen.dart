@@ -7,7 +7,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
+import '../data/festival_data.dart';
 import '../data/festival_locations.dart';
+import '../data/festivaltijd.dart';
 import '../data/looproute.dart';
 import '../data/map_coordinates.dart';
 import '../data/squad_data.dart';
@@ -28,6 +30,7 @@ class _MapSearchResult {
     required this.position,
     this.stage,
     this.point,
+    this.artiest = false,
   });
 
   final String title;
@@ -35,6 +38,14 @@ class _MapSearchResult {
   final Offset position;
   final KaartStage? stage;
   final KaartPunt? point;
+  final bool artiest; // een artiest uit de line-up (gaat naar zijn stage)
+
+  /// Kleur en pictogram van het vakje in de zoeklijst.
+  (Color, String) get stijl {
+    if (stage case final s?) return (s.kleur, artiest ? 'Hart' : 'Stages');
+    final p = puntStijl[point!.soort] ?? puntStijl['SERVICE']!;
+    return (p.$1, p.$2);
+  }
 }
 
 /// Met welke categorie de kaart opent (bijv. 'DRUKTE' vanaf HOME).
@@ -200,9 +211,90 @@ class _MapScreenState extends State<MapScreen> {
       ),
   ];
 
+  // ── ZOEKEN ── (zoekbalk met uitklap-paneel: categorieën + resultaten)
+  final _zoekTekst = TextEditingController();
+  final _zoekFocus = FocusNode();
+  final _zoekLink = LayerLink();
+  final _zoekPaneel = OverlayPortalController();
+  final _zoekGroep = Object(); // zoekbalk + paneel horen bij elkaar
+  String _zoekCategorie = ''; // '' = alles
+  double _zoekBreedte = 0;
+  Offset? _afstandenVoor; // voor welke plek de looptijden berekend zijn
+  final Map<String, String> _afstanden = {};
+
+  static const _zoekCategorieen = [
+    ('STAGES', 'STAGE', 'Stages'),
+    ('ETEN', 'ETEN', 'Eten'),
+    ('DRINKEN', 'DRINKEN', 'Drinken'),
+    ('WATER', 'WATER', 'Waterpunt'),
+    ('WC', 'WC', 'Wc'),
+    ('EHBO', 'EHBO', 'EHBO'),
+  ];
+
+  /// Wat er in de lijst komt: passend bij de zoektekst én de categorie.
+  /// Typ je een naam uit de line-up, dan zie je ook die artiest.
+  List<_MapSearchResult> get _zoekResultaten {
+    final zoek = _zoekTekst.text.trim().toLowerCase();
+    final artiesten = <_MapSearchResult>[
+      if (zoek.isNotEmpty)
+        for (final act in lineup.where(
+          (a) =>
+              a.dag == FestivalTijd.vandaag &&
+              a.artist.toLowerCase().contains(zoek),
+        ))
+          if (kaartStages.where((s) => s.naam == act.kaartNaam).firstOrNull
+              case final stage?)
+            _MapSearchResult(
+              title: act.artist,
+              subtitle: '${act.kaartNaam} · ${act.time}',
+              position: stage.vak.center,
+              stage: stage,
+              artiest: true,
+            ),
+    ];
+    bool pastBijCategorie(_MapSearchResult r) => switch (_zoekCategorie) {
+      '' => true,
+      'STAGE' => r.stage != null,
+      final soort => r.point?.soort == soort,
+    };
+    bool pastBijZoek(_MapSearchResult r) =>
+        zoek.isEmpty ||
+        r.title.toLowerCase().contains(zoek) ||
+        r.subtitle.toLowerCase().contains(zoek) ||
+        (r.point?.info.toLowerCase().contains(zoek) ?? false);
+    return [
+      ..._zoekbarePlekken.where(pastBijZoek),
+      ...artiesten,
+    ].where(pastBijCategorie).toList();
+  }
+
+  /// Looptijd vanaf jouw locatie (alleen als je locatie aan staat).
+  String _looptijd(_MapSearchResult r) {
+    final ik = _userMapPoint;
+    if (ik == null || !Looproute.klaar) return '';
+    if (_afstandenVoor != ik) {
+      _afstanden.clear();
+      _afstandenVoor = ik;
+    }
+    return _afstanden.putIfAbsent(r.title, () {
+      final route = Looproute.bereken(ik, r.position);
+      return route == null ? '' : '${route.minuten} MIN';
+    });
+  }
+
+  void _openZoeken() {
+    if (!_zoekPaneel.isShowing) setState(_zoekPaneel.show);
+  }
+
+  void _sluitZoeken() {
+    _zoekFocus.unfocus();
+    if (_zoekPaneel.isShowing) setState(_zoekPaneel.hide);
+  }
+
   void _selecteerZoekresultaat(_MapSearchResult result) {
+    _sluitZoeken();
     setState(() {
-      _selected = result.title;
+      _selected = result.stage?.naam ?? result.title;
       if (result.stage != null) {
         _filters.add('STAGES');
       } else {
@@ -334,6 +426,8 @@ class _MapScreenState extends State<MapScreen> {
     Squad.liveLocaties.removeListener(_onLiveLocationsChanged);
     unawaited(_locationSubscription?.cancel());
     _meldingTimer?.cancel();
+    _zoekTekst.dispose();
+    _zoekFocus.dispose();
     _kaartZoom.dispose();
     super.dispose();
   }
@@ -672,6 +766,272 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  /// De zoekbalk met uitklap-pijltje. Het paneel klapt over de kaart heen.
+  Widget _zoekBalk() {
+    final open = _zoekPaneel.isShowing;
+    final actief = _zoekCategorieen
+        .where((c) => c.$2 == _zoekCategorie)
+        .firstOrNull;
+    return LayoutBuilder(
+      builder: (context, box) {
+        _zoekBreedte = box.maxWidth;
+        return CompositedTransformTarget(
+          link: _zoekLink,
+          child: OverlayPortal(
+            controller: _zoekPaneel,
+            overlayChildBuilder: (_) => CompositedTransformFollower(
+              link: _zoekLink,
+              targetAnchor: Alignment.bottomLeft,
+              showWhenUnlinked: false,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: _zoekBreedte,
+                  child: TapRegion(
+                    groupId: _zoekGroep,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: _zoekPaneelInhoud(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            child: TapRegion(
+              groupId: _zoekGroep,
+              onTapOutside: (_) => _sluitZoeken(),
+              child: Container(
+                height: 46,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF121212),
+                  border: Border.all(color: open ? DQ.paper : DQ.line2),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    const Icon(LucideIcons.search, size: 16, color: DQ.muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _zoekTekst,
+                        focusNode: _zoekFocus,
+                        onTap: _openZoeken,
+                        onChanged: (_) => setState(_zoekPaneel.show),
+                        style: inter(
+                          11,
+                          weight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                        cursorColor: DQ.lime,
+                        decoration: InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: t('Zoek stage, artiest, eten…'),
+                          hintStyle: inter(
+                            11,
+                            weight: FontWeight.w500,
+                            color: const Color(0xFF656565),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Gekozen categorie als labeltje, met kruisje om te wissen
+                    if (actief != null)
+                      Tap(
+                        onTap: () => setState(() => _zoekCategorie = ''),
+                        child: Container(
+                          height: 26,
+                          padding: const EdgeInsets.symmetric(horizontal: 7),
+                          color: DQ.paper,
+                          child: Row(
+                            children: [
+                              DqIcon(actief.$3, size: 11, color: DQ.dark),
+                              const SizedBox(width: 4),
+                              Text(
+                                t(actief.$1),
+                                style: inter(7, color: DQ.dark),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                LucideIcons.x,
+                                size: 11,
+                                color: DQ.dark,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    // Uitklap-pijltje
+                    Tap(
+                      onTap: open ? _sluitZoeken : _openZoeken,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(
+                          open
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Het uitklap-paneel: categorieën + resultaten.
+  Widget _zoekPaneelInhoud() {
+    final resultaten = _zoekResultaten;
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF151515),
+        border: Border(
+          left: BorderSide(color: DQ.paper),
+          right: BorderSide(color: DQ.paper),
+          bottom: BorderSide(color: DQ.paper),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t('CATEGORIE'), style: inter(7, spacing: 1.3, color: DQ.muted)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (label, soort, picto) in _zoekCategorieen)
+                Tap(
+                  onTap: () => setState(
+                    () => _zoekCategorie = _zoekCategorie == soort ? '' : soort,
+                  ),
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    decoration: BoxDecoration(
+                      color: _zoekCategorie == soort
+                          ? DQ.paper
+                          : Colors.transparent,
+                      border: Border.all(
+                        color: _zoekCategorie == soort ? DQ.paper : DQ.line2,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        DqIcon(
+                          picto,
+                          size: 12,
+                          color: _zoekCategorie == soort ? DQ.dark : DQ.muted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          t(label),
+                          style: inter(
+                            8,
+                            weight: FontWeight.w800,
+                            color: _zoekCategorie == soort ? DQ.dark : DQ.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            '${resultaten.length} ${t('RESULTATEN')}',
+            style: inter(7, spacing: 1.3, color: DQ.muted),
+          ),
+          const SizedBox(height: 4),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 260),
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                for (final r in resultaten)
+                  Tap(
+                    onTap: () => _selecteerZoekresultaat(r),
+                    child: Container(
+                      height: 46,
+                      decoration: const BoxDecoration(
+                        border: Border(bottom: BorderSide(color: DQ.line)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            color: r.stijl.$1,
+                            child: DqIcon(r.stijl.$2, size: 15, color: DQ.dark),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  r.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: bc(
+                                    16,
+                                    color: Colors.white,
+                                    height: 1.1,
+                                  ),
+                                ),
+                                // Bij een artiest: op welke stage en hoe laat
+                                if (r.artiest)
+                                  Text(
+                                    r.subtitle,
+                                    style: inter(7, color: DQ.muted),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Text(_looptijd(r), style: inter(8, color: DQ.muted)),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            LucideIcons.chevronRight,
+                            size: 14,
+                            color: Color(0xFF555555),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (resultaten.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Text(
+                      t('Niets gevonden.'),
+                      style: inter(
+                        10,
+                        weight: FontWeight.w500,
+                        color: DQ.muted,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   static const _knoppen = [
     ('STAGES', 'Stages'),
     ('FOOD', 'Eten'),
@@ -700,108 +1060,7 @@ class _MapScreenState extends State<MapScreen> {
                 titleSize: 34,
               ),
               const SizedBox(height: 8),
-              Autocomplete<_MapSearchResult>(
-                displayStringForOption: (option) => option.title,
-                optionsBuilder: (value) {
-                  final query = value.text.trim().toLowerCase();
-                  if (query.isEmpty) return const [];
-                  return _zoekbarePlekken
-                      .where((place) {
-                        return place.title.toLowerCase().contains(query) ||
-                            place.subtitle.toLowerCase().contains(query) ||
-                            (place.point?.info.toLowerCase().contains(query) ??
-                                false);
-                      })
-                      .take(8);
-                },
-                onSelected: _selecteerZoekresultaat,
-                fieldViewBuilder:
-                    (context, controller, focusNode, onFieldSubmitted) =>
-                        Container(
-                          height: 40,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF121212),
-                            border: Border.all(color: DQ.line2),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                LucideIcons.search,
-                                size: 15,
-                                color: DQ.muted,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: controller,
-                                  focusNode: focusNode,
-                                  onSubmitted: (_) => onFieldSubmitted(),
-                                  style: inter(
-                                    10,
-                                    weight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                  cursorColor: DQ.lime,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    border: InputBorder.none,
-                                    hintText: t('Zoek een plek op de kaart…'),
-                                    hintStyle: inter(
-                                      10,
-                                      color: const Color(0xFF656565),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (controller.text.isNotEmpty)
-                                IconButton(
-                                  tooltip: t('WISSEN'),
-                                  onPressed: controller.clear,
-                                  icon: const Icon(
-                                    LucideIcons.x,
-                                    size: 14,
-                                    color: DQ.muted,
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                            ],
-                          ),
-                        ),
-                optionsViewBuilder: (context, onSelected, options) => Align(
-                  alignment: Alignment.topLeft,
-                  child: Material(
-                    color: DQ.ink,
-                    elevation: 8,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 240),
-                      child: ListView(
-                        padding: EdgeInsets.zero,
-                        shrinkWrap: true,
-                        children: [
-                          for (final option in options)
-                            ListTile(
-                              dense: true,
-                              title: Text(
-                                option.title,
-                                style: inter(
-                                  9,
-                                  weight: FontWeight.w700,
-                                  color: DQ.paper,
-                                ),
-                              ),
-                              subtitle: Text(
-                                option.subtitle,
-                                style: inter(7, color: DQ.muted),
-                              ),
-                              onTap: () => onSelected(option),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              _zoekBalk(),
               const SizedBox(height: 8),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,

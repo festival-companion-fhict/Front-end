@@ -102,6 +102,12 @@ const _engels = <String, String>{
   'Zoek artiest, stage of genre…': 'Search artist, stage or genre…',
   'Zoek een plek op de kaart…': 'Search for a place on the map…',
   'WISSEN': 'CLEAR',
+  'Zoek stage, artiest, eten…': 'Search stage, artist, food…',
+  'CATEGORIE': 'CATEGORY',
+  'ETEN': 'FOOD',
+  'DRINKEN': 'BAR',
+  'RESULTATEN': 'RESULTS',
+  'Niets gevonden.': 'Nothing found.',
   'LIVE NU · 10 MIN VERTRAAGD': 'LIVE NOW · 10 MIN DELAYED',
   'Geen acts gevonden. Kies een andere dag, stage of genre.':
       'No acts found. Pick another day, stage or genre.',
