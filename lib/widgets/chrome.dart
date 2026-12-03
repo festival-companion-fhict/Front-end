@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_shell.dart';
 import '../data/profielfoto.dart';
@@ -299,11 +298,11 @@ class DqNav extends StatelessWidget {
   final Go go;
 
   static const _items = [
-    (DqPage.home, 'HOME', ''),
+    (DqPage.home, 'HOME', 'home'),
     (DqPage.map, 'KAART', 'Kaart'),
     (DqPage.lineup, 'SCHEMA', 'calendar'),
     (DqPage.report, 'MELDEN', 'Melden'),
-    (DqPage.news, 'NIEUWS', 'Info'),
+    (DqPage.news, 'NIEUWS', 'News'),
     (DqPage.crew, 'SQUAD', 'Crew'),
   ];
 
@@ -334,15 +333,7 @@ class DqNav extends StatelessWidget {
                     Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        page == DqPage.home
-                            ? DqIcon(
-                                LucideIcons.house,
-                                size: 20,
-                                color: active == page
-                                    ? DQ.red
-                                    : const Color(0xFF5D5D5D),
-                              )
-                            : Picto(
+                        Picto(
                                 icon,
                                 size: 20,
                                 color: active == page

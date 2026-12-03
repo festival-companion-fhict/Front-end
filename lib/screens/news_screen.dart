@@ -42,7 +42,7 @@ class _NewsScreenState extends State<NewsScreen> {
             kicker: 'LAATST BIJGEWERKT · NU',
             title: 'LIVE NIEUWS',
             action: OutlineSquare(
-              icon: LucideIcons.bell,
+              icon: 'Bel',
               onTap: () => _toonMeldingen(context),
             ),
           ),

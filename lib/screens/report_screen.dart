@@ -26,11 +26,11 @@ class _ReportScreenState extends State<ReportScreen> {
 
   // De soorten meldingen: (naam, pictogram)
   static const _categorieen = <(String, Object)>[
-    ('AFVAL', LucideIcons.trash2),
+    ('AFVAL', 'Afval'),
     ('TOILET', 'Wc'),
-    ('KAPOT', LucideIcons.wrench),
+    ('KAPOT', 'Kapot'),
     ('LEKKAGE', 'Waterpunt'),
-    ('VERLOREN', LucideIcons.packageSearch),
+    ('VERLOREN', 'Verloren'),
     ('OVERIG', 'Melden'),
   ];
 
@@ -46,8 +46,8 @@ class _ReportScreenState extends State<ReportScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final (b, icoon, tekst) in [
-              (ImageSource.camera, LucideIcons.camera, 'FOTO MAKEN'),
-              (ImageSource.gallery, LucideIcons.image, 'KIES UIT GALERIJ'),
+              (ImageSource.camera, 'Camera', 'FOTO MAKEN'),
+              (ImageSource.gallery, 'Gallerij', 'KIES UIT GALERIJ'),
             ])
               Tap(
                 onTap: () => Navigator.of(sheet).pop(b),
@@ -59,7 +59,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(icoon, size: 20, color: Colors.white),
+                      DqIcon(icoon, size: 18, color: Colors.white),
                       const SizedBox(width: 14),
                       Text(t(tekst), style: inter(11, color: Colors.white)),
                     ],
@@ -373,7 +373,7 @@ class _ReportScreenState extends State<ReportScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 15),
               child: Row(
                 children: [
-                  const DqIcon(LucideIcons.send, size: 18, color: Colors.white),
+                  const DqIcon('Verzonden', size: 18, color: Colors.white),
                   const SizedBox(width: 9),
                   Text(
                     t('VERSTUUR MELDING'),
@@ -403,7 +403,7 @@ class _ReportScreenState extends State<ReportScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const DqIcon(LucideIcons.camera, size: 18, color: DQ.lime),
+                const DqIcon('Camera', size: 18, color: DQ.lime),
                 const SizedBox(width: 10),
                 Text(t('FOTO TOEVOEGEN'), style: inter(9, color: Colors.white)),
                 const SizedBox(width: 6),

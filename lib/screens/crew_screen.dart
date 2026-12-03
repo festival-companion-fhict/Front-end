@@ -665,7 +665,7 @@ class CrewScreen extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 const DqIcon(
-                                  LucideIcons.bellRing,
+                                  'Bel',
                                   size: 16,
                                   color: DQ.dark,
                                 ),

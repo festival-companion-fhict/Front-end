@@ -101,7 +101,7 @@ class HomeScreen extends StatelessWidget {
                               onTap: () => _toonOordoppen(context, db),
                               child: _Metric(
                                 color: DQ.fuchsia,
-                                icon: LucideIcons.volume2,
+                                icon: 'Geluid',
                                 label: 'GELUID',
                                 stage: stage,
                                 value: '$db DB',

@@ -111,7 +111,7 @@ class _LineupScreenState extends State<LineupScreen> {
               kicker: 'CHOOSE YOUR BATTLES',
               title: 'LINE-UP',
               action: OutlineSquare(
-                icon: _zoekOpen ? LucideIcons.x : LucideIcons.search,
+                icon: _zoekOpen ? LucideIcons.x : 'Zoek',
                 onTap: () => setState(() {
                   _zoekOpen = !_zoekOpen;
                   if (!_zoekOpen) _zoek.clear();
@@ -288,7 +288,7 @@ class _LineupScreenState extends State<LineupScreen> {
       ),
       child: Row(
         children: [
-          const Icon(LucideIcons.search, size: 16, color: DQ.muted),
+          const Picto('Zoek', size: 14, color: DQ.muted),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(

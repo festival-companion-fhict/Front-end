@@ -280,7 +280,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
                     child: Row(
                       children: [
                         DqIcon(
-                          LucideIcons.bell,
+                          'Bel',
                           color: herinnering ? DQ.dark : Colors.white,
                         ),
                         const SizedBox(width: 10),

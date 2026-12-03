@@ -622,11 +622,7 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                 )
               else
-                Icon(
-                  LucideIcons.locateFixed,
-                  size: 16,
-                  color: aan ? DQ.lime : DQ.muted,
-                ),
+                Picto('Target', size: 14, color: aan ? DQ.lime : DQ.muted),
               if (aan && _locationAccuracy != null) ...[
                 const SizedBox(height: 2),
                 Text(
@@ -655,7 +651,7 @@ class _MapScreenState extends State<MapScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.navigation, size: 12, color: DQ.lime),
+          const Picto('Navigatie', size: 11, color: DQ.lime),
           const SizedBox(width: 8),
           Flexible(
             child: Column(
@@ -809,7 +805,7 @@ class _MapScreenState extends State<MapScreen> {
                 child: Row(
                   children: [
                     const SizedBox(width: 12),
-                    const Icon(LucideIcons.search, size: 16, color: DQ.muted),
+                    const Picto('Zoek', size: 14, color: DQ.muted),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(

@@ -99,7 +99,7 @@ class ProfileDrawer extends StatelessWidget {
                               child: Row(
                                 children: [
                                   const DqIcon(
-                                    LucideIcons.qrCode,
+                                    'ticket',
                                     size: 20,
                                     color: Colors.white,
                                   ),
@@ -293,11 +293,7 @@ class _Profielfoto extends StatelessWidget {
                   color: DQ.dark,
                   border: Border.all(color: DQ.lime, width: 2),
                 ),
-                child: const Icon(
-                  LucideIcons.camera,
-                  size: 14,
-                  color: DQ.lime,
-                ),
+                child: const Picto('Camera', size: 12, color: DQ.lime),
               ),
             ),
           ],
@@ -314,7 +310,7 @@ class _Profielfoto extends StatelessWidget {
       backgroundColor: DQ.dark,
       shape: const RoundedRectangleBorder(),
       builder: (sheet) {
-        Widget regel(String waarde, IconData icoon, String tekst,
+        Widget regel(String waarde, Object icoon, String tekst,
                 {Color kleur = Colors.white}) =>
             Tap(
               onTap: () => Navigator.of(sheet).pop(waarde),
@@ -326,7 +322,7 @@ class _Profielfoto extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(icoon, size: 20, color: kleur),
+                    DqIcon(icoon, size: 18, color: kleur),
                     const SizedBox(width: 14),
                     Text(t(tekst), style: inter(11, color: kleur)),
                   ],
@@ -343,8 +339,8 @@ class _Profielfoto extends StatelessWidget {
                 child: Text(t('PROFIELFOTO'), style: bc(24)),
               ),
               Container(height: 1, color: DQ.line),
-              regel('camera', LucideIcons.camera, 'FOTO MAKEN'),
-              regel('galerij', LucideIcons.image, 'KIES UIT GALERIJ'),
+              regel('camera', 'Camera', 'FOTO MAKEN'),
+              regel('galerij', 'Gallerij', 'KIES UIT GALERIJ'),
               if (heeftFoto)
                 regel(
                   'weg',
