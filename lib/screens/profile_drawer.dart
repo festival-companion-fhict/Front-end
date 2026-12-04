@@ -78,7 +78,7 @@ class ProfileDrawer extends StatelessWidget {
                             style: inter(8, spacing: 1.5, color: DQ.red),
                           ),
                           const SizedBox(height: 6),
-                          // Je naam (zoals je hem bij het inloggen invulde)
+                          // De weergavenaam en gebruikersnaam uit MSAL.
                           Text(
                             '${Account.eersteRegel}\n${Account.tweedeRegel}',
                             style: bc(42, italic: true, height: 0.85),
@@ -272,8 +272,10 @@ class _Profielfoto extends StatelessWidget {
                       width: 77,
                       height: 77,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          Text(Account.voorletters, style: bc(25, color: DQ.dark)),
+                      errorBuilder: (_, _, _) => Text(
+                        Account.voorletters,
+                        style: bc(25, color: DQ.dark),
+                      ),
                     )
                   : Image.memory(
                       foto,
@@ -310,25 +312,28 @@ class _Profielfoto extends StatelessWidget {
       backgroundColor: DQ.dark,
       shape: const RoundedRectangleBorder(),
       builder: (sheet) {
-        Widget regel(String waarde, Object icoon, String tekst,
-                {Color kleur = Colors.white}) =>
-            Tap(
-              onTap: () => Navigator.of(sheet).pop(waarde),
-              child: Container(
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: DQ.line)),
-                ),
-                child: Row(
-                  children: [
-                    DqIcon(icoon, size: 18, color: kleur),
-                    const SizedBox(width: 14),
-                    Text(t(tekst), style: inter(11, color: kleur)),
-                  ],
-                ),
-              ),
-            );
+        Widget regel(
+          String waarde,
+          Object icoon,
+          String tekst, {
+          Color kleur = Colors.white,
+        }) => Tap(
+          onTap: () => Navigator.of(sheet).pop(waarde),
+          child: Container(
+            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: DQ.line)),
+            ),
+            child: Row(
+              children: [
+                DqIcon(icoon, size: 18, color: kleur),
+                const SizedBox(width: 14),
+                Text(t(tekst), style: inter(11, color: kleur)),
+              ],
+            ),
+          ),
+        );
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,

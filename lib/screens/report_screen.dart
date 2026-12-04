@@ -85,7 +85,9 @@ class _ReportScreenState extends State<ReportScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            t('Foto toevoegen lukte niet. Geef de app toegang tot je camera en foto\'s.'),
+            t(
+              'Foto toevoegen lukte niet. Geef de app toegang tot je camera en foto\'s.',
+            ),
           ),
         ),
       );
@@ -108,12 +110,10 @@ class _ReportScreenState extends State<ReportScreen> {
     'OVERIG': ['Te druk', 'Gladde vloer', 'Te donker'],
   };
 
-  /// Bijv. 'Emi van der Berg (emi@mail.nl)'.
+  /// Bijv. 'Emi van der Berg (emi@festival.nl)'.
   String _afzender() {
-    final naam = [Account.voornaam, Account.tussenvoegsel, Account.achternaam]
-        .where((d) => d.isNotEmpty)
-        .join(' ');
-    return naam.isEmpty ? Account.email : '$naam (${Account.email})';
+    final naam = Account.displayName;
+    return naam.isEmpty ? Account.username : '$naam (${Account.username})';
   }
 
   /// Kopje met een nummer ervoor, bijv. [1] WAT WIL JE MELDEN?
@@ -189,7 +189,9 @@ class _ReportScreenState extends State<ReportScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    t('Voor direct gevaar gebruik je altijd de rode SOS-knop. Deze melding gaat naar het terreinteam.'),
+                    t(
+                      'Voor direct gevaar gebruik je altijd de rode SOS-knop. Deze melding gaat naar het terreinteam.',
+                    ),
                     style: inter(
                       10,
                       weight: FontWeight.w500,
@@ -267,7 +269,9 @@ class _ReportScreenState extends State<ReportScreen> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor: const Color(0xFF151515),
-                hintText: t('Bijvoorbeeld: de watertap naast RED Stage lekt...'),
+                hintText: t(
+                  'Bijvoorbeeld: de watertap naast RED Stage lekt...',
+                ),
                 hintStyle: inter(
                   12,
                   weight: FontWeight.w500,
@@ -364,7 +368,7 @@ class _ReportScreenState extends State<ReportScreen> {
             onTap: () {
               FocusScope.of(context).unfocus();
               // LATER (database): stuur hier categorie, tekst, foto, locatie,
-              // naam (Account.voornaam/achternaam) en Account.email mee.
+              // de MSAL-weergavenaam en gebruikersnaam mee.
               setState(() => _sent = true);
             },
             child: Container(
@@ -464,7 +468,10 @@ class _ReportScreenState extends State<ReportScreen> {
             ),
           ),
           const SizedBox(height: 25),
-          Text('${t('MELDING')} #DQ-1408', style: inter(8, color: DQ.lime, spacing: 2)),
+          Text(
+            '${t('MELDING')} #DQ-1408',
+            style: inter(8, color: DQ.lime, spacing: 2),
+          ),
           const SizedBox(height: 7),
           Text('THANKS,\nWARRIOR', style: bc(62, italic: true, height: 0.85)),
           const SizedBox(height: 14),

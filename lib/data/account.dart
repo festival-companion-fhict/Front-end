@@ -1,83 +1,83 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Wie er is ingelogd.
-///
-/// DEMO: er wordt nog niets gecontroleerd. Elk e-mailadres met een wachtwoord
-/// werkt, en we onthouden alleen het e-mailadres op de telefoon.
-/// Later koppelt de backend dit aan de database (echte accounts).
+import '../auth/auth_service.dart';
+
+/// De MSAL-identiteit die de festivalapp gebruikt.
 class Account {
   Account._();
 
   static bool ingelogd = false;
-  static String email = '';
-  static String voornaam = '';
-  static String tussenvoegsel = ''; // bijv. 'van der' (mag leeg)
-  static String achternaam = '';
+  static String id = '';
+  static String username = '';
+  static String displayName = '';
+  static String? authError;
 
-  /// Bijv. 'EMI' (groot in het profielmenu).
+  /// Bestaande schermen gebruiken dit veld als squad- en meldingsidentiteit.
+  static String get email => username;
+  static set email(String value) => username = value;
+
   static String get eersteRegel =>
-      voornaam.isEmpty ? 'LOREM' : voornaam.toUpperCase();
+      (displayName.isEmpty ? username : displayName).toUpperCase();
 
-  /// Bijv. 'VAN DER BERG' (onder je voornaam).
-  static String get tweedeRegel => achternaam.isEmpty
-      ? 'IPSUM'
-      : [
-          tussenvoegsel,
-          achternaam,
-        ].where((d) => d.isNotEmpty).join(' ').toUpperCase();
+  static String get tweedeRegel =>
+      username.isEmpty || username.toLowerCase() == displayName.toLowerCase()
+      ? ''
+      : username.toUpperCase();
 
-  /// Bijv. 'EMI VAN DER BERG' (op je ticket).
-  static String get volledigeNaam => '$eersteRegel $tweedeRegel';
+  static String get volledigeNaam =>
+      displayName.isEmpty ? username : displayName;
 
-  /// Voorletters zonder tussenvoegsel, bijv. 'EB'.
   static String get voorletters {
-    final v = eersteRegel.isEmpty ? '' : eersteRegel[0];
-    final a = achternaam.isEmpty ? 'I' : achternaam.toUpperCase()[0];
-    return '$v$a';
+    final value = (displayName.isEmpty ? username : displayName).trim();
+    if (value.isEmpty) return '';
+    final parts = value.split(RegExp(r'\s+'));
+    if (parts.length > 1) {
+      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    }
+    return value.substring(0, value.length > 1 ? 2 : 1).toUpperCase();
   }
 
-  /// Bij het starten van de app: weten we nog wie er was ingelogd?
+  /// Herstelt alleen de accountidentiteit uit MSAL; voorkeuren blijven lokaal.
   static Future<void> laad() async {
     final prefs = await SharedPreferences.getInstance();
-    ingelogd = prefs.getBool('fb-ingelogd') ?? false;
-    email = prefs.getString('fb-email') ?? '';
-    voornaam = prefs.getString('fb-voornaam') ?? '';
-    tussenvoegsel = prefs.getString('fb-tussenvoegsel') ?? '';
-    achternaam = prefs.getString('fb-achternaam') ?? '';
+    for (final key in const [
+      'fb-ingelogd',
+      'fb-email',
+      'fb-voornaam',
+      'fb-tussenvoegsel',
+      'fb-achternaam',
+    ]) {
+      await prefs.remove(key);
+    }
+
+    authError = null;
+    try {
+      _set(await authService.restore());
+    } on AuthFailure catch (error) {
+      _set(null);
+      authError = error.message;
+    }
   }
 
-  /// LATER (database): stuur dit naar de backend in plaats van alleen
-  /// op de telefoon te bewaren.
-  static Future<void> inloggen(
-    String nieuwEmail, {
-    required String voor,
-    String tussen = '',
-    required String achter,
-  }) async {
-    ingelogd = true;
-    email = nieuwEmail.trim();
-    voornaam = voor.trim();
-    tussenvoegsel = tussen.trim();
-    achternaam = achter.trim();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('fb-ingelogd', true);
-    await prefs.setString('fb-email', email);
-    await prefs.setString('fb-voornaam', voornaam);
-    await prefs.setString('fb-tussenvoegsel', tussenvoegsel);
-    await prefs.setString('fb-achternaam', achternaam);
+  static Future<void> inloggen() async {
+    authError = null;
+    try {
+      _set(await authService.signIn());
+    } on AuthFailure catch (error) {
+      authError = error.message;
+      rethrow;
+    }
   }
 
   static Future<void> uitloggen() async {
-    ingelogd = false;
-    email = '';
-    voornaam = '';
-    tussenvoegsel = '';
-    achternaam = '';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('fb-ingelogd');
-    await prefs.remove('fb-email');
-    await prefs.remove('fb-voornaam');
-    await prefs.remove('fb-tussenvoegsel');
-    await prefs.remove('fb-achternaam');
+    await authService.signOut();
+    _set(null);
+  }
+
+  static void _set(AuthIdentity? identity) {
+    ingelogd = identity != null;
+    id = identity?.id ?? '';
+    username = identity?.username ?? '';
+    displayName = identity?.displayName ?? '';
   }
 }

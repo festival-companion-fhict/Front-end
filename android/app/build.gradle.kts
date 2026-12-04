@@ -1,8 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val msalProperties = Properties()
+val msalPropertiesFile = rootProject.file("secret.properties")
+if (msalPropertiesFile.exists()) {
+    msalPropertiesFile.inputStream().use { msalProperties.load(it) }
+}
+val msalSignatureHash =
+    msalProperties.getProperty("MSAL_DEBUG_SIGNATURE_HASH")
+        ?: "replace-with-debug-signature-hash"
 
 android {
     namespace = "nl.emi.defqon_app"
@@ -19,6 +30,7 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "nl.emi.defqon_app"
+        manifestPlaceholders["msalSignatureHash"] = msalSignatureHash
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

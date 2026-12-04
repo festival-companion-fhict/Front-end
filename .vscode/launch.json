@@ -10,6 +10,16 @@
       "toolArgs": [
         "--web-port=4321"
       ]
+    },
+    {
+      "name": "Flutter (Android - MSAL)",
+      "request": "launch",
+      "type": "dart",
+      "toolArgs": [
+        "--dart-define=ENTRA_CLIENT_ID=cbc86918-d01b-4a59-ad8f-54f8a56f7bd3",
+        "--dart-define=ENTRA_REDIRECT_URI=msauth://nl.emi.defqon_app/zVNf9zLOQ0pLDZV1FNR6SSLLwhk%3D",
+        "--dart-define=ENTRA_SCOPES=api://805707a7-54f1-4e4c-94ec-5edfe715eb05/access_as_user"
+      ]
     }
   ]
 }

@@ -33,3 +33,21 @@ Start · Home · Map · Line-up · Artiest · SOS · Melden · Nieuws · Crew ·
 
 Tip: het startscherm zie je maar één keer. Wil je het opnieuw zien? Verwijder de app
 van je telefoon/emulator, of in Chrome: wis de sitegegevens.
+
+## Aanmelden
+
+De Android-app gebruikt MSAL en haalt de weergavenaam en gebruikersnaam uit het
+Entra-account. Selecteer in VS Code **Flutter (Android - MSAL)** om de emulator
+te starten met de ingestelde client-ID en API-scope.
+
+Voeg in de Android-platforminstellingen van de Entra-appregistratie ook deze
+redirect-URI toe (het hoofdscherm gebruikt een andere pakketnaam dan de losse
+demo):
+
+```text
+msauth://nl.emi.defqon_app/zVNf9zLOQ0pLDZV1FNR6SSLLwhk%3D
+```
+
+De losse [auth_demo/README.md](./auth_demo/README.md) blijft beschikbaar als
+kleine MSAL-referentiedemo. De app-brede `msal_auth`-login werkt momenteel
+alleen op Android; op web wordt de login niet nagebootst.

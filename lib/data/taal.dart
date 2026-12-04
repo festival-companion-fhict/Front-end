@@ -291,18 +291,13 @@ const _engels = <String, String>{
   'Kans op regen': 'Chance of rain',
   'Droog de komende uren': 'Dry for the next hours',
   'Weer laden...': 'Loading weather...',
-  // FestiBestie: inloggen, festivalbalk en Coming soon
+  // FestiBestie: MSAL login, festivalbalk en Coming soon
   'Log in om je festivals te zien.': 'Log in to see your festivals.',
-  'E-mail': 'Email',
-  'Wachtwoord': 'Password',
-  'INLOGGEN': 'LOG IN',
-  'Vul je e-mail, wachtwoord, voornaam en achternaam in.':
-      'Enter your email, password, first name and last name.',
-  'Voornaam': 'First name',
-  'Tussenv.': 'Prefix',
-  'Achternaam': 'Last name',
-  'Demo: elk e-mailadres met een wachtwoord werkt.':
-      'Demo: any email address with a password works.',
+  'AANMELDEN MET MICROSOFT': 'SIGN IN WITH MICROSOFT',
+  'Microsoft-aanmelden is momenteel alleen beschikbaar op Android.':
+      'Microsoft sign-in is currently available only on Android.',
+  'MSAL-configuratie ontbreekt:': 'Missing MSAL configuration:',
+  'Aanmelden geannuleerd.': 'Sign-in was cancelled.',
   'Ingelogd als': 'Logged in as',
   'UITLOGGEN': 'LOG OUT',
   'Dit festival komt binnenkort naar FestiBestie.':

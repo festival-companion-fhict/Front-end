@@ -42,15 +42,21 @@ class Squad {
   static final ValueNotifier<int> versie = ValueNotifier(0);
 
   /// Laatst bekende locaties van demoleden, bijgewerkt door de kaart.
-  static final ValueNotifier<Map<String, String>> liveLocaties =
-      ValueNotifier(const {});
+  static final ValueNotifier<Map<String, String>> liveLocaties = ValueNotifier(
+    const {},
+  );
   static Timer? _demoLocatieTimer;
   static List<String> _demoLocatieOpties = const [];
 
-  static String get _ik => Account.email.isEmpty ? 'jij' : Account.email;
+  static bool _isMij(Map<String, String> lid) {
+    if (Account.id.isNotEmpty && lid['id'] == Account.id) return true;
+    return Account.username.isNotEmpty &&
+        lid['email']?.toLowerCase() == Account.username.toLowerCase();
+  }
 
-  static String locatieVan(CrewMember lid) =>
-      lid.demoId.isEmpty ? lid.location : liveLocaties.value[lid.demoId] ?? lid.location;
+  static String locatieVan(CrewMember lid) => lid.demoId.isEmpty
+      ? lid.location
+      : liveLocaties.value[lid.demoId] ?? lid.location;
 
   static void werkLiveLocatiesBij(Map<String, String> locaties) {
     liveLocaties.value = Map.unmodifiable(locaties);
@@ -115,7 +121,7 @@ class Squad {
   /// Code van jouw squad. null = je zit nog niet in een squad.
   static String? get code {
     for (final e in _squads.entries) {
-      if (e.value.any((lid) => lid['email'] == _ik)) return e.key;
+      if (e.value.any(_isMij)) return e.key;
     }
     return null;
   }
@@ -128,7 +134,7 @@ class Squad {
     if (mijnCode == null) return const [];
     final anderen = [
       for (final lid in _squads[mijnCode]!)
-        if (lid['email'] != _ik)
+        if (!_isMij(lid))
           _alsCrew(
             lid['naam'] ?? '?',
             demoId: lid['email']?.startsWith('test-') == true
@@ -199,18 +205,18 @@ class Squad {
   }
 
   static Map<String, String> _mij() {
-    // Je voornaam, of anders het stukje voor de @ van je e-mail
-    final naam = Account.voornaam.isNotEmpty
-        ? Account.voornaam.toUpperCase()
-        : _ik.split('@').first.toUpperCase();
-    return {'email': _ik, 'naam': naam};
+    // Gebruik de geverifieerde weergavenaam, anders de MSAL-gebruikersnaam.
+    final naam = Account.displayName.isNotEmpty
+        ? Account.displayName.toUpperCase()
+        : Account.username.split('@').first.toUpperCase();
+    return {'id': Account.id, 'email': Account.username, 'naam': naam};
   }
 
   /// Haal jezelf uit je huidige squad.
   /// De squad zelf blijft bestaan, dus de code blijft geldig.
   static void _haalMijWeg() {
     for (final leden in _squads.values) {
-      leden.removeWhere((lid) => lid['email'] == _ik);
+      leden.removeWhere(_isMij);
     }
   }
 

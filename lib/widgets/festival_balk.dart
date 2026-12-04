@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../auth/auth_service.dart';
 import '../data/account.dart';
 import '../data/festivals.dart';
 import '../data/taal.dart';
@@ -225,10 +226,9 @@ Future<void> toonAccount(
                         style: fbTekst(12, color: FB.grijs),
                       ),
                       Text(
-                        // Je naam; heb je (nog) geen naam ingevuld, dan je e-mail
-                        Account.voornaam.isEmpty
-                            ? Account.email
-                            : '${Account.voornaam} ${[Account.tussenvoegsel, Account.achternaam].where((d) => d.isNotEmpty).join(' ')}',
+                        Account.displayName.isEmpty
+                            ? Account.username
+                            : Account.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: fbTekst(16, dik: true),
@@ -285,8 +285,16 @@ Future<void> toonAccount(
             Tap(
               onTap: () async {
                 Navigator.of(sheet).pop();
-                await Account.uitloggen();
-                onUitgelogd();
+                try {
+                  await Account.uitloggen();
+                  onUitgelogd();
+                } on AuthFailure catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(error.message)));
+                  }
+                }
               },
               child: Container(
                 height: 50,
