@@ -38,7 +38,7 @@ class _MapSearchResult {
   (Color, String) get stijl {
     if (stage case final s?) return (s.kleur, 'Stages');
     final p = puntStijl[point!.soort] ?? puntStijl['SERVICE']!;
-    return (p.$1, p.$2);
+    return (p.$1, point!.picto);
   }
 }
 
@@ -128,6 +128,9 @@ class _MapScreenState extends State<MapScreen> {
       _zoekSoort = kaartStartSoort;
       if (alleKaartFilters.contains(kaartStartSoort)) {
         _filters.add(kaartStartSoort);
+      } else {
+        // Bijv. EHBO heeft geen eigen knop: dan alles laten zien
+        _filters.addAll(alleKaartFilters);
       }
       routeMeteen = true;
     }
@@ -327,12 +330,15 @@ class _MapScreenState extends State<MapScreen> {
         _filters.add('STAGES');
       } else {
         switch (result.point!.soort) {
-          case 'ETEN':
+          case 'ETEN' || 'DRINKEN':
             _filters.add('FOOD');
           case 'WATER':
             _filters.add('WATER');
           case 'WC':
             _filters.add('WC');
+          default:
+            // EHBO en service-plekken: alleen zichtbaar als alles aan staat
+            _filters.addAll(alleKaartFilters);
         }
       }
     });
@@ -985,12 +991,18 @@ class _MapScreenState extends State<MapScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 6),
             child: Tap(
-              // Nog een keer tikken = filter uit (alles zien)
-              onTap: () => setState(
-                () => _filters.contains(name)
-                    ? _filters.remove(name)
-                    : _filters.add(name),
-              ),
+              // Tik = alleen deze categorie zien.
+              // Staat alleen deze al aan? Dan weer alles zien.
+              onTap: () => setState(() {
+                final alleenDeze =
+                    _filters.length == 1 && _filters.contains(name);
+                _filters.clear();
+                if (alleenDeze) {
+                  _filters.addAll(alleKaartFilters);
+                } else {
+                  _filters.add(name);
+                }
+              }),
               child: Container(
                 height: 34,
                 padding: const EdgeInsets.symmetric(horizontal: 10),

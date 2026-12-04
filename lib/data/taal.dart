@@ -320,6 +320,10 @@ const _engels = <String, String>{
   'Regen': 'Rain',
   'Bewolkt': 'Cloudy',
   'ZET JE LOCATIE AAN': 'TURN ON YOUR LOCATION',
+  'RECYCLEPUNT': 'RECYCLING POINT',
+  'INGANG': 'ENTRANCE',
+  'OPLADEN': 'CHARGING',
+  'ONTMOETINGSPUNT': 'MEETING POINT',
   // Stage-info op de kaart
   'DAARNA': 'AFTER THAT',
   'LOPEN': 'WALK',
