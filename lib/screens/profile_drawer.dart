@@ -78,9 +78,13 @@ class ProfileDrawer extends StatelessWidget {
                             style: inter(8, spacing: 1.5, color: DQ.red),
                           ),
                           const SizedBox(height: 6),
-                          // De weergavenaam en gebruikersnaam uit MSAL.
+                          // Toon de MSAL-weergavenaam, niet het e-mailadres.
                           Text(
-                            '${Account.eersteRegel}\n${Account.tweedeRegel}',
+                            Account.displayName.isEmpty
+                                ? Account.username
+                                : Account.displayName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: bc(42, italic: true, height: 0.85),
                           ),
                           const SizedBox(height: 24),
