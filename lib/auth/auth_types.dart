@@ -57,6 +57,7 @@ abstract interface class AuthService {
   Future<AuthIdentity?> restore();
   Future<AuthIdentity> signIn();
   Future<void> signOut();
+  Future<String?> accessToken();
 }
 
 class AuthFailure implements Exception {

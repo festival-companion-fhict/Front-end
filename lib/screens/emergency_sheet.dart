@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../data/meldingen_api.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
@@ -20,6 +21,25 @@ class EmergencySheet extends StatefulWidget {
 
 class _EmergencySheetState extends State<EmergencySheet> {
   bool _sent = false;
+  bool _sending = false;
+
+  Future<void> _verstuurNood(String type) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    final gelukt = await verstuurMelding(type: type);
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _sent = gelukt;
+    });
+    if (!gelukt) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Noodsignaal niet verstuurd! Bel 112 bij levensgevaar'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -175,14 +195,14 @@ class _EmergencySheetState extends State<EmergencySheet> {
         title: 'MEDISCH',
         sub: 'EHBO-TEAM',
         dark: false,
-        onTap: () => setState(() => _sent = true),
+        onTap: () => _verstuurNood('MEDICAL'),
       ),
       _Option(
         icon: 'Security',
         title: 'BEVEILIGING',
         sub: 'VEILIGHEIDSTEAM',
         dark: true,
-        onTap: () => setState(() => _sent = true),
+        onTap: () => _verstuurNood('SECURITY'),
       ),
     ],
   );

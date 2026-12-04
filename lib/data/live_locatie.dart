@@ -27,6 +27,8 @@ class LiveLocatie {
   static bool get aan => _volgen != null;
 
   static Offset? punt; // waar je bent, in pixels van de kaart (null = onbekend)
+  static double? lat;
+  static double? lon;
   static double? nauwkeurigheid; // in meters
   static String? melding; // bijv. 'Wachten op GPS-signaal…'
   static LocatieInstelling? instelling; // welke instellingen openen
@@ -64,6 +66,8 @@ class LiveLocatie {
     _volgen = null;
     await volgen?.cancel();
     punt = null;
+    lat = null;
+    lon = null;
     nauwkeurigheid = null;
     melding = 'Locatie volgen gestopt.';
     instelling = null;
@@ -120,6 +124,8 @@ class LiveLocatie {
             ),
           ).listen(
             (positie) {
+              lat = positie.latitude;
+              lon = positie.longitude;
               final plek = latLonNaarKaart(
                 positie.latitude,
                 positie.longitude,
@@ -139,6 +145,8 @@ class LiveLocatie {
               _volgen = null;
               unawaited(volgen?.cancel());
               punt = null;
+              lat = null;
+              lon = null;
               nauwkeurigheid = null;
               melding = 'Locatie kon niet worden opgehaald.';
               instelling = null;

@@ -86,6 +86,19 @@ class _MsalAuthService implements AuthService {
     }
   }
 
+  @override
+  Future<String?> accessToken() async {
+    if (!supportsCurrentPlatform || !_config.isConfigured) return null;
+    try {
+      final result = await (await _client()).acquireTokenSilent(
+        scopes: _config.scopes,
+      );
+      return result.accessToken;
+    } on MsalException {
+      return null;
+    }
+  }
+
   AuthIdentity _toIdentity(Account account) => AuthIdentity(
     id: account.id,
     username: account.username?.trim() ?? '',

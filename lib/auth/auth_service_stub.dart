@@ -24,4 +24,7 @@ class _UnsupportedAuthService implements AuthService {
       'Microsoft sign-out is currently supported only on Android.',
     ),
   );
+
+  @override
+  Future<String?> accessToken() async => null;
 }

@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../data/account.dart';
+import '../data/meldingen_api.dart';
 import '../data/taal.dart';
 import '../theme/dq_theme.dart';
 import '../widgets/common.dart';
@@ -21,6 +22,7 @@ class _ReportScreenState extends State<ReportScreen> {
   String _category = 'AFVAL';
   bool _location = true;
   bool _sent = false;
+  bool _sending = false;
   final _text = TextEditingController();
   Uint8List? _foto; // de gekozen foto (of null als er geen foto is)
 
@@ -365,11 +367,28 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
           const SizedBox(height: 12),
           Tap(
-            onTap: () {
+            onTap: _sending
+                ? null
+                : () async {
               FocusScope.of(context).unfocus();
-              // LATER (database): stuur hier categorie, tekst, foto, locatie,
-              // de MSAL-weergavenaam en gebruikersnaam mee.
-              setState(() => _sent = true);
+              setState(() => _sending = true);
+              final gelukt = await verstuurMelding(
+                type: _category,
+                beschrijving: _text.text,
+                metLocatie: _location,
+              );
+              if (!mounted) return;
+              setState(() {
+                _sending = false;
+                _sent = gelukt;
+              });
+              if (!gelukt) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Versturen mislukt, probeer opnieuw'),
+                  ),
+                );
+              }
             },
             child: Container(
               height: 54,
