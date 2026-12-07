@@ -138,14 +138,21 @@ class _ArtistScreenState extends State<ArtistScreen> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      Text(
-                        act.artist,
-                        style: bc(
-                          nameSize,
-                          italic: true,
-                          height: 0.82,
-                          spacing: -3.5,
-                          shadows: const [Shadow(offset: Offset(4, 4))],
+                      // Altijd op één regel; past de naam niet, dan wordt hij kleiner
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          act.artist,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: bc(
+                            nameSize,
+                            italic: true,
+                            height: 0.82,
+                            spacing: -3.5,
+                            shadows: const [Shadow(offset: Offset(4, 4))],
+                          ),
                         ),
                       ),
                     ],

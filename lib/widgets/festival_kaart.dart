@@ -40,7 +40,7 @@ class KaartStage {
 
 /// Een locatiepunt op de kaart, afkomstig uit de locaties-API.
 class KaartPunt {
-  const KaartPunt(this.soort, this.plek, this.titel, this.info);
+  const KaartPunt(this.soort, this.plek, this.titel, this.info, {this.type = ''});
 
   static KaartPunt? vanafLocatie(FestivalLocation locatie) {
     final plek = latLonNaarKaart(locatie.latitude, locatie.longitude);
@@ -53,13 +53,29 @@ class KaartPunt {
       'MEDICAL' => 'EHBO',
       _ => 'SERVICE',
     };
-    return KaartPunt(soort, plek, locatie.name, locatie.description);
+    return KaartPunt(
+      soort,
+      plek,
+      locatie.name,
+      locatie.description,
+      type: locatie.type,
+    );
   }
 
   final String soort; // Genormaliseerde categorie voor kleur/filtering.
   final Offset plek; // midden van het icoontje (x, y)
   final String titel;
   final String info;
+  final String type; // soort uit de database, bijv. 'RECYCLE'
+
+  /// Pictogram: een eigen pictogram per service-soort, anders dat van de categorie.
+  String get picto => serviceStijl[type]?.$1 ?? puntStijl[soort]!.$2;
+
+  /// Kopje in het infovak (bijv. RECYCLEPUNT).
+  String get kicker {
+    final service = serviceStijl[type];
+    return service == null ? puntStijl[soort]!.$3 : t(service.$2);
+  }
 }
 
 // ── STAGES ── (pas hier de namen, artiesten en plekken aan)
@@ -223,6 +239,18 @@ const puntStijl = {
   'SERVICE': (DQ.paper, 'Kaart', 'INFO'),
 };
 
+/// Pictogram en kopje per service-soort uit de database (de witte vakjes).
+const serviceStijl = {
+  'INFO': ('Info', 'INFO'),
+  'RECYCLE': ('recycle', 'RECYCLEPUNT'),
+  'SECURITY': ('Security', 'BEVEILIGING'),
+  'ENTRANCE': ('Ingang', 'INGANG'),
+  'TOKENS': ('Token', 'TOKENS'),
+  'LOCKERS': ('locker', 'LOCKERS'),
+  'CHARGING': ('Opladen', 'OPLADEN'),
+  'MEETINGPOINT': ('Target', 'ONTMOETINGSPUNT'),
+};
+
 /// Alle filterknoppen van de kaart (standaard staan ze allemaal aan).
 const alleKaartFilters = {
   'STAGES',
@@ -365,7 +393,7 @@ class FestivalKaart extends StatelessWidget {
                           border: Border.all(color: DQ.dark, width: _px(1)),
                         ),
                         child: Picto(
-                          puntStijl[p.soort]!.$2,
+                          p.picto,
                           size: _px(12),
                           color: DQ.dark,
                         ),
@@ -440,10 +468,12 @@ class FestivalKaart extends StatelessWidget {
 
   /// Welke punten zie je? EHBO altijd (veiligheid), de rest per knop.
   bool _zichtbaar(KaartPunt p) => switch (p.soort) {
-    'ETEN' => filters.contains('FOOD'),
+    'ETEN' || 'DRINKEN' => filters.contains('FOOD'),
     'WATER' => filters.contains('WATER'),
     'WC' => filters.contains('WC'),
-    _ => true,
+    // EHBO en service-plekken hebben geen eigen knop:
+    // die zie je alleen als alle filters aan staan.
+    _ => filters.containsAll(alleKaartFilters),
   };
 
   Color _drukteKleur(String drukte) => switch (drukte) {
@@ -586,7 +616,7 @@ void toonPuntInfo(
   _toonInfo(
     context,
     kleur: stijl.$1,
-    kicker: stijl.$3,
+    kicker: p.kicker,
     titel: p.titel,
     tekst: p.info,
     regels: [
